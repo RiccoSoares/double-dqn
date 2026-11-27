@@ -16,25 +16,131 @@ em grafo com turnos simultâneos.
 | `parallel_risk/` | o ambiente (`env/`), a rede GCN (`models/`) e os agentes e utilitários que o trabalho importa |
 | `experiments/` | os quatro scripts da pesquisa que o trabalho usa: o torneio (`round_robin.py`, `aggregate_seeds.py`) e o treino de PPO (`k_sweep_ppo.py`, `multi_map_training.py`) |
 
-## Instalação
+## Primeiros passos
 
-Python 3.12. As versões usadas estão fixadas em `requirements.txt` (veja no arquivo a nota sobre o torch com CUDA):
+Precisa de Git e de Python 3.12. Uma GPU NVIDIA acelera o treino, mas não é obrigatória: tudo roda na CPU, só que
+mais devagar.
+
+### 1. Clonar
+
+```bash
+git clone https://github.com/RiccoSoares/double-dqn.git
+cd double-dqn
+```
+
+### 2. Criar um ambiente virtual
+
+No Windows (PowerShell):
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+Se o PowerShell recusar o `Activate.ps1` por causa da política de execução, rode uma vez
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e tente de novo.
+
+No Linux ou macOS:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+### 3. Instalar as dependências
+
+```bash
 pip install -r requirements.txt
 ```
 
-Os comandos rodam a partir da raiz do repositório, com `PYTHONPATH` apontando para ela:
+As versões estão fixadas nas usadas em todo o trabalho. Sobre o torch:
+
+- **Windows com GPU NVIDIA:** o `pip install` acima instala o torch só para CPU. Para usar a GPU, instale antes a
+  versão com CUDA e depois rode o `pip install -r requirements.txt`:
+  `pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128`
+- **Linux:** o torch do PyPI já vem com CUDA.
+- **macOS:** só CPU.
+
+### 4. Configurar o terminal
+
+Os comandos rodam a partir da raiz do repositório e precisam destas variáveis. Elas valem só para o terminal
+aberto, então repita a cada sessão:
 
 ```powershell
-$env:PYTHONPATH = '.'; $env:PYTHONUTF8 = '1'
-python -m assignment.tests.run        # 58 testes
+$env:PYTHONPATH = '.'; $env:PYTHONUTF8 = '1'      # Windows (PowerShell)
 ```
 
-Os scripts `.ps1` foram escritos para o PowerShell do Windows. Em Linux ou macOS, rode os mesmos comandos
-`python -m assignment.<módulo>` que eles chamam (`export PYTHONPATH=.`).
+```bash
+export PYTHONPATH=. PYTHONUTF8=1                 # Linux ou macOS
+```
+
+### 5. Conferir a instalação
+
+```bash
+python -m assignment.tests.run
+```
+
+Leva cerca de 30 s e deve terminar em `58 passed, 0 failed`.
+
+### 6. Experimentar com os modelos treinados
+
+Os modelos finais estão em `assignment/results/models/`, então dá para jogar com eles sem treinar nada. Os
+comandos abaixo levam segundos. As saídas vão para `assignment/runs/`, que o git ignora.
+
+```bash
+# avalia o Double DQN da seed 1 contra o oponente aleatório nos 8 mapas de treino
+python -m assignment.evaluate --ckpt assignment/results/models/q/ddqn_s1.pt --games 4
+
+# um torneio pequeno: Double DQN, PPO e a heurística, em dois mapas
+python -m assignment.tournament --spec assignment/results/tournament/spec.json --only ddqn_s1,ppo_s1,heuristic --maps a_tri_3,ring_6 --games-per-map 2 --workers 2 --no-plots --output-dir assignment/runs/teste_torneio
+
+# um treino curto de Double DQN (4 000 transições)
+python -m assignment.train_q --algo ddqn --seed 1 --transitions 4000 --warmup 1000 --replay 5000 --ckpt-every 2000 --log-every 1000 --out-dir assignment/runs/teste_ddqn
+```
+
+Os nomes de agente aceitos no torneio são os de `assignment/results/tournament/spec.json`: `ddqn_s1` a `ddqn_s6`,
+`dqn_s1` a `dqn_s6`, `ppo_s1` a `ppo_s3`, `ppo_eq_s1` a `ppo_eq_s3`, `seq_random`, `heuristic` e `masked_random`.
+
+### 7. Reproduzir o trabalho inteiro
+
+A sequência completa (treinos, avaliações, torneios, figuras e tabelas) está em
+[assignment/README.md](assignment/README.md), um comando por etapa. Leva horas e foi rodada numa máquina com GPU
+NVIDIA. Os processos de treino rodam em paralelo, por exemplo 6 ao mesmo tempo no `run_main.ps1`, e cada um usa
+cerca de 2,5 GB de RAM.
+
+Os scripts `.ps1` foram escritos para o PowerShell do Windows. Em Linux ou macOS, rode os comandos
+`python -m assignment.<módulo>` que eles chamam.
+
+## Artigo
+
+O PDF compilado é [assignment/report/main.pdf](assignment/report/main.pdf). Para compilar o fonte, há três opções:
+
+- **Overleaf:** envie a pasta `assignment/report/` inteira (`main.tex`, `references.bib`, `PRIMEarxiv.sty` e
+  `media/`) e compile `main.tex`.
+- **[Tectonic](https://tectonic-typesetting.github.io):** um executável só, que baixa os pacotes na primeira
+  execução. Dentro de `assignment/report/`, rode `tectonic -X compile main.tex`.
+- **TeX Live ou MiKTeX:** dentro de `assignment/report/`, rode `pdflatex main`, `bibtex main` e depois
+  `pdflatex main` mais duas vezes.
+
+As figuras em `media/` são geradas pelos scripts de análise. Com os arquivos deste repositório dá para refazer as
+figuras P1 a P4 e P7 e as tabelas T1 e T2, a partir das saídas resumidas em `assignment/results/runs_light/`:
+
+```powershell
+$runs = (Get-ChildItem assignment/results/runs_light -Directory).FullName      # Linux ou macOS: assignment/results/runs_light/*
+python -m assignment.analysis.plots --runs $runs --ppo-eval assignment/results/ppo_eval.json --out assignment/runs/figuras --paper
+python -m assignment.analysis.tables --runs $runs --ppo-eval assignment/results/ppo_eval.json --out assignment/runs/tabelas
+```
+
+Três figuras dependem de arquivos que ficaram fora do repositório por tamanho. Sem eles, P5 e P6 saem vazias, e P8
+não sai:
+
+- **P5 e P6:** precisam dos registros por decisão (`.dec.npy`, cerca de 6 MB por execução).
+- **P8:** precisa do `results.json` completo de cada torneio (11 a 36 MB cada).
+
+Por isso o comando acima grava em `assignment/runs/`, e não em `assignment/report/media/`, que tem as versões
+completas.
 
 ## Origem
 
