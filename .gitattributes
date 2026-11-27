@@ -1,0 +1,10 @@
+# The tournament checks a SHA-256 of assignment/{agents,seqmdp,qnet,config,maps}.py (assignment/tournament.py,
+# code_sha256) against the value recorded in assignment/results/tournament/spec*.json. That hash depends on line
+# endings, so Python files are LF on every checkout, Windows included.
+*.py text eol=lf
+*.sh text eol=lf
+
+*.pt binary
+*.npz binary
+*.pdf binary
+*.png binary

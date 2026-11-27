@@ -1,0 +1,14 @@
+# Versões com que todo o trabalho rodou (Python 3.12.7, Windows 11, GPU NVIDIA com CUDA 12.8).
+# Instalação: pip install -r requirements.txt
+# O torch é o pacote padrão do PyPI. Para a mesma versão com CUDA 12.8 no Windows, instale-o antes a partir do
+# índice do PyTorch: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+numpy==2.3.5
+gymnasium==1.0.0
+pettingzoo==1.25.0
+torch==2.11.0
+torch-geometric==2.7.0
+ray[rllib]==2.40.0
+scipy==1.17.1
+matplotlib==3.10.9
+tensorboard==2.20.0
+PyYAML==6.0.3

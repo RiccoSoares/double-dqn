@@ -1,0 +1,68 @@
+﻿Q median learner turns 469460 -> ppo_eq at iteration 120
+66 PPO checkpoints
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000450.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000400.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000350.pt: seq_random 0.98, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000300.pt: seq_random 0.97, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000250.pt: seq_random 0.97, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000500.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000550.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000200.pt: seq_random 0.94, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000600.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000650.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000150.pt: seq_random 0.91, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000050.pt: seq_random 0.82, masked_random 0.96
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000100.pt: seq_random 0.89, masked_random 0.99
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000700.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000750.pt: seq_random 0.99, masked_random 0.99
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000800.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000850.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000900.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000120.pt: seq_random 0.90, masked_random 1.00, heuristic 0.01
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_000950.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\checkpoint_001000.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s1\K05\checkpoints\final.pt: seq_random 1.00, masked_random 1.00, heuristic 0.49
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000250.pt: seq_random 0.96, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000350.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000300.pt: seq_random 0.98, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000400.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000200.pt: seq_random 0.94, masked_random 0.99
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000150.pt: seq_random 0.90, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000100.pt: seq_random 0.90, masked_random 0.99
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000050.pt: seq_random 0.81, masked_random 0.98
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000500.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000450.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000550.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000600.pt: seq_random 0.99, masked_random 0.99
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000650.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000700.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000120.pt: seq_random 0.91, masked_random 0.99, heuristic 0.02
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000800.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000750.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000850.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000900.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_000950.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\checkpoint_001000.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s2\K05\checkpoints\final.pt: seq_random 1.00, masked_random 1.00, heuristic 0.45
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000400.pt: seq_random 0.99, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000350.pt: seq_random 0.99, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000300.pt: seq_random 0.98, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000250.pt: seq_random 0.97, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000200.pt: seq_random 0.95, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000100.pt: seq_random 0.89, masked_random 0.98
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000150.pt: seq_random 0.93, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000050.pt: seq_random 0.79, masked_random 0.96
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000450.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000500.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000550.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000600.pt: seq_random 0.99, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000120.pt: seq_random 0.89, masked_random 1.00, heuristic 0.01
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000650.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000700.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000750.pt: seq_random 0.99, masked_random 0.99
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000800.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000850.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000900.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_000950.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\checkpoint_001000.pt: seq_random 1.00, masked_random 1.00
+assignment\runs\ppo\s3\K05\checkpoints\final.pt: seq_random 1.00, masked_random 1.00, heuristic 0.45

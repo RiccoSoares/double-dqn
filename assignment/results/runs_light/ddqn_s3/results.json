@@ -1,0 +1,77 @@
+{
+ "config": {
+  "env": {
+   "action_budget": 5,
+   "max_turns": 100,
+   "map_names": [
+    "a_tri_3",
+    "a_line_3",
+    "a_ring_4",
+    "a_line_4",
+    "a_bowtie_5",
+    "ring_6",
+    "simple_6",
+    "triangle_6"
+   ],
+   "reward": "RewardShapingConfig()",
+   "gamma_turn": 0.95
+  },
+  "model": {
+   "R": 3,
+   "hidden_dim": 128,
+   "num_layers": 3,
+   "dueling": false
+  },
+  "algo": "ddqn",
+  "seed": 3,
+  "train": {
+   "algo": "ddqn",
+   "seed": 3,
+   "out_dir": "assignment/runs/main/ddqn_s3",
+   "transitions": 2000000,
+   "maps": "a_tri_3,a_line_3,a_ring_4,a_line_4,a_bowtie_5,ring_6,simple_6,triangle_6",
+   "per_map": 5,
+   "opponent": "seq_random",
+   "replay": 500000,
+   "warmup": 20000,
+   "batch": 256,
+   "train_every": 32,
+   "target_every": 1000,
+   "eps_decay": 300000,
+   "eps_end": 0.05,
+   "lr": 0.0001,
+   "gamma": 0.95,
+   "nstep": 1,
+   "explore_heuristic": 0.0,
+   "clip": 10.0,
+   "hidden": 128,
+   "dueling": false,
+   "ckpt_every": 100000,
+   "log_every": 10000,
+   "device": "cuda",
+   "threads": 1,
+   "main": true
+  },
+  "provenance": {
+   "code": {
+    "commit": "f82d7d351da72b4a413a413b3e97a694eb14c999",
+    "branch": "assignment/ddqn",
+    "dirty": false,
+    "dirty_files": []
+   },
+   "assignment_sha256": "0b652451e62ba0c639b944348d9ad1920506103b4e7ae92abcde717570597f90"
+  }
+ },
+ "wall_clock_s": 4167.7768774,
+ "transitions": 2000092,
+ "updates": 61879,
+ "learner_turns": 511160,
+ "episodes": 65673,
+ "provenance": {
+  "commit": "f82d7d351da72b4a413a413b3e97a694eb14c999",
+  "branch": "assignment/ddqn",
+  "dirty": false,
+  "dirty_files": []
+ },
+ "assignment_sha256": "0b652451e62ba0c639b944348d9ad1920506103b4e7ae92abcde717570597f90"
+}
