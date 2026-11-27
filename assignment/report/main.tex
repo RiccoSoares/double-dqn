@@ -71,7 +71,7 @@ Q-learning bootstraps from a maximum over noisy value estimates, which biases it
 
 Q-learning \citep{watkins1992q} and its deep variant DQN \citep{mnih2015human} regress each action value towards a target that takes a maximum over the current estimates of the next state's action values. When those estimates are noisy, the maximum is biased upwards \citep{thrun1993issues}, and because every target is learned from the next one, the bias can build up along the chain of bootstraps. \citet{vanhasselt2010double} proposed Double Q-learning, in which one estimator selects the maximising action and another evaluates it, and \citet{vanhasselt2016ddqn} carried the idea to DQN with a one-line change to the target: the online network selects the next action and the target network evaluates it. On Atari games they showed that DQN's value estimates can far exceed the return its policy actually obtains, sometimes while the policy's score deteriorates, and that Double DQN largely removes both effects (their Fig.~3).
 
-This report tests whether these findings carry over to a different kind of problem: \texttt{parallel-risk-gym}, a two-player territory-control game on graph maps in which both players move simultaneously. The environment comes from our ongoing research, where its policies are trained with PPO \citep{schulman2017ppo}. Three features make it an informative test bed for overestimation:
+This report tests whether these findings carry over to a different kind of problem: \texttt{parallel-risk-gym}, a two-player variant of the board game Risk, played on graph maps, in which both players move simultaneously and combat is deterministic. The environment comes from our ongoing research, where its policies are trained with PPO \citep{schulman2017ppo}. Three features make it an informative test bed for overestimation:
 \begin{itemize}
 \item The per-turn action is combinatorial: a turn holds several orders, each with a source, a destination and a troop count. A Q-learning agent must therefore factorise the turn. We use a sequential factorisation in which every complete order gets its own Q-value.
 \item The sequential factorisation puts several undiscounted bootstrap steps inside every turn, which lengthens the chain along which the maximisation bias can accumulate.
@@ -93,7 +93,7 @@ Our contributions are:
 \item A round-robin tournament (Section~\ref{sec:tournament}). On the training maps, Double DQN outrates DQN and, in a comparison that is not controlled, an equally experienced PPO agent. On 18 larger maps its overall advantage over DQN is not significant (in an exploratory split by size it remains only on maps of 8--12 territories), and a hand-written heuristic beats all trained agents.
 \end{itemize}
 
-\paragraph{What is reproduced, new and reused.} The study reproduces the qualitative finding of \citet{vanhasselt2016ddqn}: DQN's estimates exceed the value of its policy while the policy degrades, and Double DQN's estimates, after a shorter transient of overestimation, end close to the truth. New in this study are the micro-step formulation and its Q-network heads, five small training maps, the two fixed agents \seqrand\ and \heur, the measurement protocol with held-out Monte Carlo values, and the comparison of DQN, Double DQN and PPO in a tournament. Reused from our research project are the game environment, three existing training maps and the 18 test maps, the architecture of the graph convolutional network, the PPO trainer and its random baseline agent, and the round-robin tournament code.
+\paragraph{What is reproduced, new and reused.} The study reproduces the qualitative finding of \citet{vanhasselt2016ddqn}: DQN's estimates exceed the value of its policy while the policy degrades, and Double DQN's estimates, after a shorter transient of overestimation, end close to the truth. New in this study are the micro-step formulation of this game for Q-learning and its count-aware Q-network heads, five small training maps, the two fixed agents \seqrand\ and \heur, the measurement protocol with held-out Monte Carlo values, and the comparison of DQN, Double DQN and PPO in a tournament. The formulation serialises a turn, as other agents for order-based games do; unlike them, it lets Q-learning bootstrap between the orders of a turn (Section~\ref{sec:related}). Reused from our research project are the game environment, three existing training maps and the 18 test maps, the architecture of the graph convolutional network, the PPO trainer and its random baseline agent, the code that draws the maps, and the round-robin tournament code.
 
 
 \section{Background}
@@ -101,7 +101,7 @@ Our contributions are:
 
 \subsection{Q-learning and DQN}
 
-Consider a Markov decision process with states $s$, legal actions $a \in \mathcal{L}(s)$, rewards $r$ and discount factor $\gamma$. The optimal action-value function satisfies $Q^*(s,a) = \mathbb{E}\left[r + \gamma \max_{a'} Q^*(s',a')\right]$ \citep{sutton2018rl}. DQN \citep{mnih2015human} fits a network $Q_\theta$ to this fixed point. It samples minibatches of past transitions from a replay buffer \citep{lin1992self} and regresses $Q_\theta(s,a)$ towards the target
+Consider a Markov decision process (MDP) with states $s$, legal actions $a \in \mathcal{L}(s)$, rewards $r$ and discount factor $\gamma$. The optimal action-value function satisfies $Q^*(s,a) = \mathbb{E}\left[r + \gamma \max_{a'} Q^*(s',a')\right]$ \citep{sutton2018rl}. DQN \citep{mnih2015human} fits a network $Q_\theta$ to this fixed point. It samples minibatches of past transitions from a replay buffer \citep{lin1992self} and regresses $Q_\theta(s,a)$ towards the target
 \begin{equation}
 y^{\mathrm{DQN}} = r + \gamma \max_{a' \in \mathcal{L}(s')} Q_{\theta^-}(s', a'),
 \label{eq:dqn}
@@ -126,12 +126,20 @@ By construction $y^{\mathrm{DQN}} \ge y^{\mathrm{DDQN}}$. If the errors of the t
 
 PPO \citep{schulman2017ppo} is an on-policy actor-critic method that maximises a clipped surrogate objective, with advantages from generalised advantage estimation \citep{schulman2016gae}. Its critic learns the value of the current policy and takes no maximum over actions, so it does not share Q-learning's maximisation bias. PPO is the reference algorithm of our research project, and here it serves as an outside comparison in the tournament.
 
-\subsection{Related work}
+\section{Related work}
 \label{sec:related}
 
-Besides Double Q-learning \citep{vanhasselt2010double,vanhasselt2016ddqn}, several methods target the maximisation bias. Averaged-DQN takes the maximum over the average of several earlier networks' action values, which reduces the variance of the error in its target \citep{anschel2017averaged}; clipped double Q-learning takes the minimum of two critics in actor-critic methods \citep{fujimoto2018td3}; and Maxmin Q-learning takes the minimum over several Q-functions, which lets it move the bias between over- and underestimation \citep{lan2020maxmin}. Double Q-learning is also one of the components of Rainbow, whose ablations found that removing it made little difference to median performance once the other components were present; \citet{hessel2018rainbow} attribute this to the bounded support of the distributional component, which counteracts the overestimation. Section~\ref{sec:discussion} compares this with our own configuration study.
+\paragraph{Overestimation.} Besides Double Q-learning \citep{vanhasselt2010double,vanhasselt2016ddqn}, several methods target the maximisation bias. Averaged-DQN takes the maximum over the average of several earlier networks' action values, which reduces the variance of the error in its target \citep{anschel2017averaged}; clipped double Q-learning takes the minimum of two critics in actor-critic methods \citep{fujimoto2018td3}; and Maxmin Q-learning takes the minimum over several Q-functions, which lets it move the bias between over- and underestimation \citep{lan2020maxmin}. Double Q-learning is also one of the components of Rainbow, whose ablations find that removing it makes little difference to median performance once the other components are present; \citet{hessel2018rainbow} attribute this to the bounded support of the distributional component, which counteracts the overestimation. Section~\ref{sec:discussion} compares this with our own configuration study.
 
-Large or structured discrete action spaces are usually handled by embedding the actions \citep{dulacarnold2015deep}, by factoring the action into independent branches \citep{tavakoli2018branching}, or by choosing its components one after another \citep{metz2017discrete}; AlphaStar uses such an autoregressive action head \citep{vinyals2019grandmaster}. Our micro-step formulation belongs to the last group, with the difference that each micro-step chooses a complete order and the components of a turn are orders, not dimensions of one action.
+\paragraph{Measuring the bias.} In their Fig.~3, \citet{vanhasselt2016ddqn} compare the value estimates over training with the discounted return of the final policy on the states it visits. \citet{fujimoto2018td3} compare the average estimate over 10,000 states with the average discounted return of 1,000 episodes that follow the current policy from states sampled from the replay buffer. Our visited-state measure also uses the current policy, at every checkpoint, but on the states that policy visits in its evaluation games. Our held-out measure pairs a fixed set of states, generated without any learned network and shared by both algorithms at every checkpoint where it is measured, with Monte Carlo values of the current policy (Section~\ref{sec:measure}).
+
+\paragraph{Agents for Risk-like games.} Several agents have been built for the board game Risk and games like it. The MARS bot is hand-written: it puts an agent in every territory and lets them negotiate which actions to prioritise \citep{johansson2006risk}. Later agents learn a value or a policy and use it in a search. \citet{carr2020risk} trains a graph convolutional network (GCN) by temporal-difference (TD) learning, with TD($\lambda$), to evaluate positions and searches a game tree with it. \citet{blomqvist2020risk} and \citet{gnecco2022expert} train a network with policy and value heads by Expert Iteration \citep{anthony2017thinking}. Blomqvist's value head fails to learn a good evaluation of states. Gnecco Heredia and Cazenave's player beats random play on small maps under simplified rules but shows no clear sign of learning in the attack phase. GG-net plays two-player games of Warzone, an online game based on Risk in which both players submit their whole move simultaneously, with a genetic algorithm that searches for moves and a graph neural network that estimates the probability of winning \citep{bauer2024risk}. Rule-based agents remain competitive there: one finishes second in Elo and beats GG-net 23 to 22 head to head, within the margin of error and with GG-net running weaker settings in those games. None of these agents learns action values by Q-learning, so none repeatedly bootstraps its targets through a maximum over its own action-value estimates, the mechanism behind the bias studied here.
+
+\paragraph{Composite turns.} Large or structured discrete action spaces are usually handled by embedding the actions \citep{dulacarnold2015deep}, by factoring the action into independent branches \citep{tavakoli2018branching}, or by choosing its components one after another \citep{metz2017discrete}; AlphaStar uses such an autoregressive action head \citep{vinyals2019grandmaster}. When a turn is a set of orders, the number of moves grows combinatorially: in one Warzone position, a single player has 477,837,360 available moves \citep{bauer2024risk}. GG-net searches over such whole moves, but several agents for these games serialise the turn. Blomqvist's Risk agent splits troop placement into several decisions, each placing one troop, half of the remaining troops (rounded up) or all of them \citep{blomqvist2020risk}; DipNet decodes the orders of a Diplomacy turn one unit at a time and masks the orders that are invalid for each unit \citep{paquette2019diplomacy}; and \citet{li2022graph} break a turn of a turn-based strategy game into unit operations for a minimax search. Our micro-step formulation belongs to this group. Like DipNet, it chooses a complete order at each step. Unlike DipNet, its masks discount the troops and income committed earlier in the turn, and the choices are made by Q-values, so Q-learning bootstraps between the micro-steps of a turn, whereas Carr's TD learner bootstraps only between turns.
+
+\paragraph{Graph networks and larger maps.} A graph network can be applied to maps of any size. \citet{gnecco2022expert} represent every policy except the card trade as a distribution over the nodes or the edges of the map, a design they describe as flexible enough to adapt to any map, and operating on graphs lets GG-net's network generalise across maps \citep{bauer2024risk}. A close value-based precedent for our Q-network is S2V-DQN \citep{khalil2017learning}. It learns a graph-embedding Q-function by $n$-step fitted Q-learning with experience replay and builds the solution of a graph problem one node at a time; trained on graphs of 50 to 100 nodes, it keeps average approximation ratios between 1.004 and 1.11 on graphs of up to 1,200 nodes. Its problems have one agent and deterministic transitions. In games, ScalableAlphaZero trained only on small Othello boards beats an AlphaZero model trained on the large board \citep{benassayag2021train}. A depth-2 minimax player with a GCN value network, trained on games on $8 \times 8$ boards, wins 296 and loses 89 of 500 games against Monte Carlo tree search with 200 rollouts on $10 \times 10$ boards \citep{li2022graph}. GG-net reaches about the same Elo on maps seen and unseen in training. On three maps of 129 to 273 territories, far beyond the 42 of its largest training map, it does somewhat worse against the rule-based agents, in few games and with even weaker settings. Bauer traces this to inefficient capture of bonuses, which he ascribes only in part to the small training maps, since it also shows on small and medium maps \citep{bauer2024risk}. Our tournament on unseen maps asks for a jump of up to five times the largest training map, from at most 6 territories to 8 to 30 (Section~\ref{sec:maps}), and our networks' region inputs stop at three (Section~\ref{sec:tour-method}). On these maps, too, a hand-written agent beats every trained agent (Section~\ref{sec:tournament}).
+
+\paragraph{Simultaneous moves and the training opponent.} A two-player game with simultaneous moves can be modelled as a stochastic, or Markov, game \citep{shapley1953stochastic,littman1994markov}. If the opponent's policy is fixed, the opponent becomes part of the environment and the learner faces an MDP \citep{littman1994markov,lanctot2017unified}; this is the set-up of our Q agents. Littman's own soccer experiment, in which the two players' moves are executed in random order once both have chosen, illustrates a possible cost: a Q-learner trained against a uniformly random opponent wins 99.4\% of its games against that opponent but 26.1\% against a hand-built policy, much like Double DQN against \seqrand\ and \heur\ here (99\% and 30\%). Littman ascribes this to luck in the absence of a minimax criterion: a Q-learner trained against another Q-learner wins 76.3\% against the same hand-built policy, and a minimax-Q learner trained against the random opponent roughly breaks even (48.1\%). Training against other learners has costs of its own. Independent Q-learning introduces a non-stationarity that conflicts with experience replay \citep{foerster2017stabilising}, and policies learned by independent reinforcement learning can overfit to the other agents' policies during training, which policy-space response oracles (PSRO) counter with approximate best responses to mixtures of policies \citep{lanctot2017unified}. In two-player Pong, a DQN agent trained against another DQN learner does better against new, hand-coded opponents than one trained against the game's built-in algorithm \citep{tampuu2017multiagent}. In tree search, serialising the two players' decisions, as sequential UCT (upper confidence bounds for trees) does, lets the second player see the first one's choice \citep{tak2014mcts}. Our micro-steps serialise only the learner's own orders, and the opponent never sees the partial turn (Section~\ref{sec:mdp}). Section~\ref{sec:limitations} returns to the single training opponent.
 
 
 \section{Environment and formulation}
@@ -140,43 +148,52 @@ Large or structured discrete action spaces are usually handled by embedding the 
 \subsection{The game}
 \label{sec:game}
 
-A map is an undirected graph whose $n$ nodes are the territories. Groups of territories form regions, each with an income bonus; a territory can belong to several regions (as on \map{simple_6}) or to none (the centre of \map{a_bowtie_5}). Every territory belongs to one of the two players (there are no neutral territories) and holds troops, three at the start of the game. The initial split of the territories is fixed per map, so every game starts from the same state. The two starting positions are called \emph{seats}. Each player observes the owner and troop count of every territory and the turn number, which make up the whole state, together with its own income and the regions it controls. In each turn both players simultaneously submit up to $K$ orders, where an order $(u, v, c)$ is one of:
+The game is a two-player variant of Risk with simultaneous turns and deterministic combat. A map is an undirected graph whose $n$ nodes are the territories. Groups of territories form regions, each with an income bonus; a territory can belong to several regions (as on \map{simple_6}) or to none (the centre of \map{a_bowtie_5}). Every territory belongs to one of the two players (there are no neutral territories) and holds troops, three at the start of the game. The initial split of the territories is fixed per map, so every game starts from the same state. The two starting positions are called \emph{seats}, numbered 0 and 1 (Figure~\ref{fig:maps}). Each player observes the owner and troop count of every territory and the turn number, which make up the whole state, together with its own income and the regions it controls. In each turn both players simultaneously submit up to $K$ orders, where an order $(u, v, c)$ is one of:
 \begin{itemize}
 \item a \emph{deploy} ($u = v$, an owned territory), which adds $c$ troops from the turn's income: 5 plus the bonuses of the regions the player fully owns;
 \item a \emph{transfer}, which moves $c$ troops between adjacent owned territories;
 \item an \emph{attack}, which sends $c$ troops from an owned territory to an adjacent enemy territory.
 \end{itemize}
-Transfers and attacks must leave at least one troop behind. The environment pools both players' orders, shuffles them uniformly at random and executes them one at a time against the live state. An order that is no longer valid when its turn comes, for instance because its source territory has just been captured, is rejected. Combat is deterministic. An attack with $c$ troops on $d$ defenders kills $\lfloor 0.7c \rfloor$ defenders and $\lfloor 0.6d \rfloor$ attackers. If no defender survives, the attacker takes the territory with $\max(1, c - \lfloor 0.6d \rfloor)$ troops; otherwise the surviving attackers return to their source. The game ends when one player owns every territory, or after 100 turns. We use $K = 5$ throughout.
+Income that is not deployed in its turn is lost. Transfers and attacks must leave at least one troop behind. The environment pools both players' orders, shuffles them uniformly at random and executes them one at a time against the live state. An order that is no longer valid when its turn comes, for instance because its source territory has just been captured, is rejected. The shuffle is the only random element of the rules. Together with the opponent's unseen orders, it makes the outcome of an order uncertain: an attack may meet a territory that the opponent has just reinforced. An attack with $c$ troops on $d$ defenders kills $\lfloor 0.7c \rfloor$ defenders and $\lfloor 0.6d \rfloor$ attackers.\footnote{The implementation computes $0.7c$ in floating point and truncates it, which kills one defender fewer than $\lfloor 0.7c \rfloor$ for some attacks of 90 troops or more, the smallest being $c = 90$.} If no defender survives, the attacker takes the territory with $\max(1, c - \lfloor 0.6d \rfloor)$ troops; otherwise the surviving attackers return to their source. A capture therefore needs $\lfloor 0.7c \rfloor \ge d$, that is $c \ge 10d/7$: five attackers against the three troops of a territory at the start. The game ends when one player owns every territory, or after 100 turns. We use $K = 5$ throughout.
 
 \paragraph{Reward.} In each turn a player receives $0.05$ times the net change in the number of territories it owns. A win adds $+1$, a loss $-1$, and reaching the turn limit $0$. This shaping is the one used in our PPO research. With $\Phi = 0.05 \times$ (territories owned), it pays $\Phi(s') - \Phi(s)$, whereas potential-based shaping, which provably leaves the optimal policy unchanged \citep{ng1999shaping}, pays $\gamma\Phi(s') - \Phi(s)$ and ends with zero potential. The difference is a bonus of $(1-\gamma) \times 0.05$ per territory held at the end of every turn but the last ($0.0025$ at $\gamma = 0.95$), and the full potential of the final state on the last turn. The shaping may therefore shift the optimal policy slightly; we did not test how much. It does not affect the overestimation measure: all three algorithms train on this reward, and every true value in this report is a discounted return of the same reward. True values lie roughly between $-1.3$ and $+1.3$. Win rates and tournament scores count only the outcome of each game.
 
 \subsection{Maps}
 \label{sec:maps}
 
+The win and loss rewards, which dominate the return, reach the Q-learning agents only in games that random exploration actually finishes. Training therefore uses small maps on which random play finishes games (Table~\ref{tab:maps}). We built five new maps of 3 to 5 territories for this study and added the three existing 6-territory maps of the research benchmark. When the research project's random baseline (\maskrand, Section~\ref{sec:opponents}) plays both seats, 94.5\% to 100\% of the games on these maps are decided before the turn limit, and two copies of \seqrand, the random training opponent of the Q agents (Section~\ref{sec:opponents}), draw at most 1\% of their games on the three 6-territory maps. By contrast, on two existing 8-territory maps (\map{medium_8} and \map{star_8}), 53\% to 68\% of the games between two copies of \seqrand\ end in draws.
+
+Figure~\ref{fig:maps} shows the starting position of each training map. The three existing maps, like the 18 test maps, are symmetric: a symmetry of the graph maps the regions and their bonuses onto themselves and swaps the territories of the two seats, so neither seat has a positional advantage. Of the new maps, \map{a_ring_4} and \map{a_line_4} are symmetric too. Since there are no neutral territories, an odd number of territories gives one seat an extra one: seat 1 starts with two territories against one on \map{a_tri_3} and \map{a_line_3}, and with three against two, the centre included, on \map{a_bowtie_5}. We chose the region bonuses of these three maps by simulation, to bring both seats close to even; on \map{a_tri_3} and \map{a_line_3} they give seat 0 the larger starting income (Table~\ref{tab:maps}). On \map{a_bowtie_5}, seat 1 is favoured (win rates of 0.38 for seat 0 and 0.58 for seat 1 when \maskrand\ plays both seats), and we kept it that way. Seats alternate in training and evaluation, so every agent plays both sides of every map.
+
 \begin{table}[t]
-  \caption{Training maps. $E$ is the number of directed edges and $|\mathcal{A}| = 4E + 4n + 1$ the size of the micro-step action table (Section~\ref{sec:mdp}).}
+  \caption{Training maps. $E$ is the number of directed edges and $|\mathcal{A}| = 4E + 4n + 1$ the size of the micro-step action table (Section~\ref{sec:mdp}). Start gives the number of territories each seat holds at the start of the game, and Income the income each seat receives in the first turn (5 plus the bonuses of the regions it holds entirely), seat 0 first.}
   \label{tab:maps}
   \centering
   \small
-  \begin{tabular}{lrrrrl}
+  \begin{tabular}{lrrrrrrl}
     \toprule
-    Map & Territories $n$ & Regions & $E$ & $|\mathcal{A}|$ & Origin \\
+    Map & Territories $n$ & Regions & $E$ & $|\mathcal{A}|$ & Start & Income & Origin \\
     \midrule
-    \map{a_tri_3}    & 3 & 2 & 6  & 37 & new \\
-    \map{a_line_3}   & 3 & 2 & 4  & 29 & new \\
-    \map{a_ring_4}   & 4 & 2 & 8  & 49 & new \\
-    \map{a_line_4}   & 4 & 2 & 6  & 41 & new \\
-    \map{a_bowtie_5} & 5 & 2 & 12 & 69 & new \\
-    \map{ring_6}     & 6 & 2 & 12 & 73 & existing \\
-    \map{simple_6}   & 6 & 3 & 14 & 81 & existing \\
-    \map{triangle_6} & 6 & 2 & 18 & 97 & existing \\
+    \map{a_tri_3}    & 3 & 2 & 6  & 37 & 1/2 & 7/6 & new \\
+    \map{a_line_3}   & 3 & 2 & 4  & 29 & 1/2 & 8/6 & new \\
+    \map{a_ring_4}   & 4 & 2 & 8  & 49 & 2/2 & 7/7 & new \\
+    \map{a_line_4}   & 4 & 2 & 6  & 41 & 2/2 & 7/7 & new \\
+    \map{a_bowtie_5} & 5 & 2 & 12 & 69 & 2/3 & 8/8 & new \\
+    \map{ring_6}     & 6 & 2 & 12 & 73 & 3/3 & 8/8 & existing \\
+    \map{simple_6}   & 6 & 3 & 14 & 81 & 3/3 & 5/5 & existing \\
+    \map{triangle_6} & 6 & 2 & 18 & 97 & 3/3 & 9/9 & existing \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The win and loss rewards, which dominate the return, reach the Q-learning agents only in games that random exploration actually finishes. Training therefore uses small maps on which random play finishes games (Table~\ref{tab:maps}). We built five new maps of 3 to 5 territories for this study and added the three existing 6-territory maps of the research benchmark. When the research project's random baseline (\maskrand, Section~\ref{sec:opponents}) plays both seats, 94.5\% to 100\% of the games on these maps are decided before the turn limit, and two copies of \seqrand, the random training opponent of the Q agents (Section~\ref{sec:opponents}), draw at most 1\% of their games on the three 6-territory maps. By contrast, on two existing 8-territory maps (\map{medium_8} and \map{star_8}), 53\% to 68\% of the games between two copies of \seqrand\ end in draws. We chose the region bonuses of the new maps by simulation, to bring both seats close to even. On \map{a_bowtie_5} the shared centre territory favours its owner (seat win rates of 0.38 and 0.58 under random play), and we kept it that way. Seats alternate in training and evaluation, so every agent plays both sides of every map.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{M1_training_maps.pdf}
+  \caption{Starting positions of the eight training maps, all drawn at one scale. Each node is a territory and each line an adjacency, along which troops move and attack. Blue circles are the territories of seat 0 and red squares those of seat 1; here the colours mark seats, not algorithms. Every territory starts with the three troops printed in it, and every game on a map starts from the position shown. Dashed dark lines join territories of different owners: the front line at the start. Shaded areas of one colour form a bonus region, labelled once with its bonus $+k$: a player that holds every territory of the region receives $k$ extra troops per turn. A region need not be connected: the two ends of \map{a_line_3} form one region. The first five maps are new in this study; the last three come from the research benchmark.}
+  \label{fig:maps}
+\end{figure}
 
-The tournament on unseen maps uses the 18 larger maps of the research benchmark. They have 8 to 30 territories and up to 5 regions, and are grouped by size into three buckets: small (8--12 territories, 6 maps), medium (16--22 territories, 9 maps) and large (28--30 territories, 3 maps). Appendix~\ref{app:maps} lists them.
+The tournament on unseen maps uses the 18 larger maps of the research benchmark. They have 8 to 30 territories and up to 5 regions, and are grouped by size into three buckets: small (8--12 territories, 6 maps), medium (16--22 territories, 9 maps) and large (28--30 territories, 3 maps). They come from six topology families: corridor maps, in which two continents meet through narrow passages; grids; dense maps; hub-and-spoke maps; a ring; and a map split into two nearly independent continents. Nine of them have more than three regions, more than any training map has (Section~\ref{sec:tour-method}). Appendix~\ref{app:maps} lists them with their sizes and shows their starting positions.
 
 \subsection{The sequential micro-step MDP}
 \label{sec:mdp}
@@ -743,21 +760,57 @@ All code, configurations, the training logs and per-checkpoint evaluation summar
 \section{Maps of the tournament on unseen maps}
 \label{app:maps}
 
+Table~\ref{tab:t2maps} lists the 18 maps of tournament T2, and Figures~\ref{fig:t2maps-a} and~\ref{fig:t2maps-b} show their starting positions.
+
 \begin{table}[H]
-  \caption{The 18 maps of tournament T2, by size bucket. None was used in training.}
+  \caption{The 18 maps of tournament T2, by size bucket. None was used in training. $E$ is the number of directed edges, $|\mathcal{A}| = 4E + 4n + 1$ the size of the micro-step action table, and the maximum income 5 plus the bonuses of all regions, an upper bound. On maps with more than three regions, the inputs of the extra regions get zero weights and contribute nothing (Section~\ref{sec:tour-method}). Some territories of \map{large_10} (2) and \map{bipartite_20} (8) belong to no region.}
   \label{tab:t2maps}
   \centering
   \small
-  \begin{tabular}{lp{0.68\textwidth}}
+  \begin{tabular}{llrrrrr}
     \toprule
-    Bucket & Maps \\
+    Map & Family & Territories $n$ & $E$ & Regions & Max.\ income & $|\mathcal{A}|$ \\
     \midrule
-    Small (8--12 territories) & \map{medium_8}, \map{star_8}, \map{double_hub_8}, \map{hex_grid_10}, \map{large_10}, \map{dense_12} \\
-    Medium (16--22 territories) & \map{dense_mesh_16}, \map{hub_spoke_16}, \map{hex_grid_18}, \map{ring_cross_18}, \map{bipartite_20}, \map{corridor_20}, \map{dual_hub_20}, \map{grid_20}, \map{corridor_22} \\
-    Large (28--30 territories) & \map{corridor_28}, \map{grid_30}, \map{hub_ring_30} \\
+    \multicolumn{7}{l}{\emph{Small (8--12 territories)}} \\
+    \map{medium_8}      & corridor         & 8  & 22  & 3 & 15 & 121 \\
+    \map{star_8}        & hub-and-spoke    & 8  & 26  & 3 & 13 & 137 \\
+    \map{double_hub_8}  & hub-and-spoke    & 8  & 26  & 2 & 15 & 137 \\
+    \map{hex_grid_10}   & grid             & 10 & 34  & 4 & 15 & 177 \\
+    \map{large_10}      & corridor         & 10 & 26  & 3 & 16 & 145 \\
+    \map{dense_12}      & dense            & 12 & 66  & 3 & 16 & 313 \\
+    \midrule
+    \multicolumn{7}{l}{\emph{Medium (16--22 territories)}} \\
+    \map{dense_mesh_16} & dense            & 16 & 72  & 4 & 17 & 353 \\
+    \map{hub_spoke_16}  & hub-and-spoke    & 16 & 50  & 4 & 17 & 265 \\
+    \map{hex_grid_18}   & grid             & 18 & 82  & 3 & 19 & 401 \\
+    \map{ring_cross_18} & ring             & 18 & 42  & 3 & 17 & 241 \\
+    \map{bipartite_20}  & split continents & 20 & 64  & 4 & 13 & 337 \\
+    \map{corridor_20}   & corridor         & 20 & 58  & 3 & 19 & 313 \\
+    \map{dual_hub_20}   & hub-and-spoke    & 20 & 76  & 4 & 17 & 385 \\
+    \map{grid_20}       & grid             & 20 & 62  & 4 & 19 & 329 \\
+    \map{corridor_22}   & corridor         & 22 & 56  & 4 & 19 & 313 \\
+    \midrule
+    \multicolumn{7}{l}{\emph{Large (28--30 territories)}} \\
+    \map{corridor_28}   & corridor         & 28 & 80  & 4 & 22 & 433 \\
+    \map{grid_30}       & grid             & 30 & 98  & 5 & 21 & 513 \\
+    \map{hub_ring_30}   & hub-and-spoke    & 30 & 110 & 3 & 19 & 561 \\
     \bottomrule
   \end{tabular}
 \end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{M2_test_maps_a.pdf}
+  \caption{Starting positions of the first nine maps of tournament T2: the small bucket and three medium maps. Marks as in Figure~\ref{fig:maps}, except that the three starting troops of every territory are not printed. Each map is scaled to its own panel, and maps whose layout is more than 1.3 times taller than wide are turned a quarter, which changes no adjacency.}
+  \label{fig:t2maps-a}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{M2_test_maps_b.pdf}
+  \caption{Starting positions of the other nine maps of tournament T2: six medium maps and the large bucket. Marks and scaling as in Figure~\ref{fig:t2maps-a}.}
+  \label{fig:t2maps-b}
+\end{figure}
 
 \section{Learning of each run}
 \label{app:runs}

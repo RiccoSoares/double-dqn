@@ -27,6 +27,7 @@ O interpretador compartilhado não tem pytest e não se instalam pacotes nele; o
 | Figuras e tabelas | `python -m assignment.analysis.plots --runs ... --ppo-eval assignment/results/ppo_eval.json --out assignment/results/figures`; `python -m assignment.analysis.tables --runs ... --ppo-eval assignment/results/ppo_eval.json --out assignment/results/tables` | P1 a P7, T1 e T2 (PNG, PDF, Markdown) |
 | Tabelas e figura do torneio | `python -m assignment.analysis.tournament --t1 assignment/runs/tournament/t1 --t2 assignment/runs/tournament/t2 --out assignment/results` (mais `--t2-eps05 assignment/runs/tournament/t2_eps05` se a regra de empates da §10.3 disparar) | P8, T3 a T5 e a regra de empates |
 | Figuras do relatório no tamanho impresso (mesmos dados; texto de 7 a 8 pt, só PDF, sem tabelas; não toca em `results/`) | `python -m assignment.analysis.plots --runs ... --ppo-eval assignment/results/ppo_eval.json --out assignment/report/media --paper`; `python -m assignment.analysis.tournament --t1 assignment/runs/tournament/t1 --t2 assignment/runs/tournament/t2 --t2-eps05 assignment/runs/tournament/t2_eps05 --out assignment/report/media --paper` | P1 a P8 em `assignment/report/media/` (PDF) |
+| Figuras das posições iniciais dos mapas (não dependem de nenhuma execução; desenhadas com `parallel_risk/env/map_viz.py`) | `python -m assignment.analysis.map_figures --out assignment/results/figures`; para o relatório, `python -m assignment.analysis.map_figures --out assignment/report/media --paper` | M1 (os 8 mapas de treino) e M2a e M2b (os 18 mapas do T2) |
 
 Um checkpoint avulso pode ser avaliado com `python -m assignment.evaluate --ckpt <arquivo.pt> --games 50`. Para um checkpoint PPO, acrescente `--kind ppo`.
 
@@ -46,7 +47,7 @@ Um checkpoint avulso pode ser avaliado com `python -m assignment.evaluate --ckpt
 | `heldout.py` | S_ref e Monte Carlo |
 | `train_ppo.py`, `pad_checkpoint.py` | braço PPO |
 | `tournament.py`, `make_specs.py` | torneio sem editar `experiments/round_robin.py`; contadores de ordens por assento (T5), que não mudam nenhum jogo |
-| `analysis/` | figuras, tabelas, testes pareados (`plots.py`, `tables.py`, `tournament.py`) |
+| `analysis/` | figuras, tabelas, testes pareados (`plots.py`, `tables.py`, `tournament.py`); figuras dos mapas (`map_figures.py`) |
 | `tests/` | testes |
 
 Nenhum arquivo de pesquisa foi alterado. As saídas grandes ficam em `assignment/runs/`, ignorada pelo git; os resultados versionados ficam em `assignment/results/` (inclusive `results/validation/`, as saídas pequenas do estudo de configuração, copiadas de `runs/revalid/`).

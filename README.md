@@ -13,7 +13,7 @@ em grafo com turnos simultâneos.
 | Pasta | O que tem |
 |---|---|
 | `assignment/` | todo o código do trabalho, os testes, os resultados versionados (`results/`, inclusive os modelos treinados em `results/models/`) e o artigo (`report/`) |
-| `parallel_risk/` | o ambiente (`env/`), a rede GCN (`models/`) e os agentes e utilitários que o trabalho importa |
+| `parallel_risk/` | o ambiente (`env/`, inclusive o código que desenha os mapas, `map_viz.py`), a rede GCN (`models/`) e os agentes e utilitários que o trabalho importa |
 | `experiments/` | os quatro scripts da pesquisa que o trabalho usa: o torneio (`round_robin.py`, `aggregate_seeds.py`) e o treino de PPO (`k_sweep_ppo.py`, `multi_map_training.py`) |
 
 ## Primeiros passos
@@ -142,6 +142,9 @@ não sai:
 Por isso o comando acima grava em `assignment/runs/`, e não em `assignment/report/media/`, que tem as versões
 completas.
 
+As figuras dos mapas (M1, M2a e M2b) não dependem de nenhuma execução e saem inteiras deste repositório:
+`python -m assignment.analysis.map_figures --out assignment/report/media --paper`.
+
 ## Origem
 
 Este repositório é uma cópia de parte do repositório de pesquisa `parallel-risk-gym`, feita do commit `c686bc7` da
@@ -158,6 +161,8 @@ O resto da pesquisa não está aqui. Por isso:
 Os arquivos foram copiados sem mudança, com estas exceções:
 
 - **Arquivos novos:** este README, `requirements.txt`, `.gitignore` e `.gitattributes`.
+- **Trazido depois, do mesmo commit:** `parallel_risk/env/map_viz.py`, sem mudança, para as figuras dos mapas do
+  artigo.
 - **`assignment/README.md`:** a frase que dizia de onde rodar os comandos.
 - **Hash do código nas specs do torneio.** O torneio confere um SHA-256 de cinco arquivos do código
   (`assignment/tournament.py`, `code_sha256`) contra o valor gravado em `assignment/results/tournament/spec.json` e
