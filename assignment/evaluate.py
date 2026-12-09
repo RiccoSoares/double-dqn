@@ -24,7 +24,7 @@ import numpy as np
 from assignment.config import TRAIN_MAPS, T2_MAPS, GAMMA, K, NB
 from assignment.seqmdp import MapTable, MicroState
 from assignment.qnet import load_qnet, q_values
-from assignment.lockstep import Slot
+from assignment.lockstep import Slot, PoolOpponent, pool_orders
 from assignment.agents import greedy_index
 
 ALL_MAPS = tuple(TRAIN_MAPS) + tuple(T2_MAPS)
@@ -52,6 +52,7 @@ def play_q_games(net, R, maps, opponent, games, seed0=SEED0, record=False, chunk
                  for m, g in part]
         recs = [{'map': m, 'game': g, 'seat': slots[k].seat, 'q0': [], 'rewards': [], 'invalid': [],
                  'orders': [], 'dec': []} for k, (m, g) in enumerate(part)]
+        pooled = isinstance(slots[0].opp, PoolOpponent)
         live = list(range(len(slots)))
         while live:
             micros = {i: MicroState(slots[i].t, slots[i].learner_obs()) for i in live}
@@ -91,8 +92,9 @@ def play_q_games(net, R, maps, opponent, games, seed0=SEED0, record=False, chunk
                         still.append(i)
                 active = still
             nxt = []
+            oa = dict(zip(live, pool_orders([slots[i] for i in live]))) if pooled else {}
             for i in live:
-                r, done, info = slots[i].step(micros[i].env_action())
+                r, done, info = slots[i].step(micros[i].env_action(), oa.get(i))
                 recs[i]['rewards'].append(r)
                 recs[i]['invalid'].append(int(info['invalid_actions']))
                 recs[i]['orders'].append(len(micros[i].orders))

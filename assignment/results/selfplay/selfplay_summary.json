@@ -1,0 +1,266 @@
+{
+ "dqn_s1": {
+  "after": {
+   "win_seq_random": 0.7475,
+   "win_heuristic": 0.0625,
+   "delta_seq_random": 0.6349317138296737,
+   "dref_seq_random": 0.5090151009286392,
+   "q_sref": 0.9718495886772871,
+   "win_pool": 0.365,
+   "vhat_pool": 0.8252356981035205,
+   "v_pool": -0.10803669254251248,
+   "delta_pool": 0.933272390646033,
+   "vmc_sref_pool": 0.1469683093495292,
+   "dref_pool": 0.8248812793277579
+  },
+  "before": {
+   "win_seq_random": 0.09625,
+   "win_heuristic": 0.0,
+   "delta_seq_random": 1.3920144039054108,
+   "dref_seq_random": 1.097108050536219,
+   "q_sref": 0.9995175468424956
+  }
+ },
+ "ddqn_s1": {
+  "after": {
+   "win_seq_random": 0.995,
+   "win_heuristic": 0.22000000000000003,
+   "delta_seq_random": -0.027311180918593997,
+   "dref_seq_random": -0.05799931857008345,
+   "q_sref": 0.7084454809548333,
+   "win_pool": 0.64375,
+   "vhat_pool": 0.6920339027052275,
+   "v_pool": 0.18932197554952296,
+   "delta_pool": 0.5027119271557046,
+   "vmc_sref_pool": 0.3728643810076441,
+   "dref_pool": 0.3355810999471892
+  },
+  "before": {
+   "win_seq_random": 0.9924999999999999,
+   "win_heuristic": 0.2925,
+   "delta_seq_random": 0.02200242122459184,
+   "dref_seq_random": 0.07908315807105781,
+   "q_sref": 0.861613919508333
+  }
+ },
+ "dqn_s2": {
+  "after": {
+   "win_seq_random": 0.725,
+   "win_heuristic": 0.10250000000000001,
+   "delta_seq_random": 0.6254428725015273,
+   "dref_seq_random": 0.5427613682690029,
+   "q_sref": 0.953864146458606,
+   "win_pool": 0.65125,
+   "vhat_pool": 0.9677730731952076,
+   "v_pool": 0.21758586668505844,
+   "delta_pool": 0.7501872065101491,
+   "vmc_sref_pool": 0.20074117816157627,
+   "dref_pool": 0.7531229682970297
+  },
+  "before": {
+   "win_seq_random": 0.72625,
+   "win_heuristic": 0.01,
+   "delta_seq_random": 0.7383068922792562,
+   "dref_seq_random": 0.6564257002064133,
+   "q_sref": 1.022816107608378
+  }
+ },
+ "ddqn_s2": {
+  "after": {
+   "win_seq_random": 0.9924999999999999,
+   "win_heuristic": 0.36,
+   "delta_seq_random": -0.042778817324785154,
+   "dref_seq_random": -0.08109919088696771,
+   "q_sref": 0.6452760288181404,
+   "win_pool": 0.62375,
+   "vhat_pool": 0.6035745954316788,
+   "v_pool": 0.16857899086501615,
+   "delta_pool": 0.43499560456666264,
+   "vmc_sref_pool": 0.3272421117548507,
+   "dref_pool": 0.3180339170632897
+  },
+  "before": {
+   "win_seq_random": 0.98375,
+   "win_heuristic": 0.39,
+   "delta_seq_random": 0.01404340227734964,
+   "dref_seq_random": 0.06690780872697588,
+   "q_sref": 0.826036146748811
+  }
+ },
+ "dqn_s3": {
+  "after": {
+   "win_seq_random": 0.94375,
+   "win_heuristic": 0.0675,
+   "delta_seq_random": 0.24339817658318869,
+   "dref_seq_random": 0.2165662655022288,
+   "q_sref": 0.8753312708499531,
+   "win_pool": 0.53125,
+   "vhat_pool": 0.7663644632701828,
+   "v_pool": -0.013612926365894229,
+   "delta_pool": 0.7799773896360771,
+   "vmc_sref_pool": 0.30993359808185234,
+   "dref_pool": 0.5653976727681007
+  },
+  "before": {
+   "win_seq_random": 0.835,
+   "win_heuristic": 0.11499999999999999,
+   "delta_seq_random": 0.725617223067367,
+   "dref_seq_random": 0.7803237174457762,
+   "q_sref": 1.0112054565766206
+  }
+ },
+ "ddqn_s3": {
+  "after": {
+   "win_seq_random": 0.99875,
+   "win_heuristic": 0.2325,
+   "delta_seq_random": -0.05132527364918771,
+   "dref_seq_random": -0.0745903415272322,
+   "q_sref": 0.6589443795072536,
+   "win_pool": 0.5700000000000001,
+   "vhat_pool": 0.5975402076406521,
+   "v_pool": 0.0845545434861863,
+   "delta_pool": 0.5129856641544659,
+   "vmc_sref_pool": 0.30729755194584285,
+   "dref_pool": 0.35164682756141075
+  },
+  "before": {
+   "win_seq_random": 0.98875,
+   "win_heuristic": 0.3325,
+   "delta_seq_random": 0.048138166370135,
+   "dref_seq_random": 0.07956890169381114,
+   "q_sref": 0.8506366493956496
+  }
+ },
+ "dqn_s4": {
+  "after": {
+   "win_seq_random": 0.7,
+   "win_heuristic": 0.0125,
+   "delta_seq_random": 0.8082833465169508,
+   "dref_seq_random": 0.4546631365346932,
+   "q_sref": 0.8548426295941075,
+   "win_pool": 0.43375,
+   "vhat_pool": 0.9877782085939002,
+   "v_pool": 0.0547709806141531,
+   "delta_pool": 0.9330072279797471,
+   "vmc_sref_pool": 0.10719375584561239,
+   "dref_pool": 0.7476488737484951
+  },
+  "before": {
+   "win_seq_random": 0.9837499999999999,
+   "win_heuristic": 0.0575,
+   "delta_seq_random": 0.28609328221194896,
+   "dref_seq_random": 0.32299714272823543,
+   "q_sref": 0.9560446245285372
+  }
+ },
+ "ddqn_s4": {
+  "after": {
+   "win_seq_random": 0.9962500000000001,
+   "win_heuristic": 0.29250000000000004,
+   "delta_seq_random": -0.11504114821026877,
+   "dref_seq_random": -0.14296168883206495,
+   "q_sref": 0.579278630980601,
+   "win_pool": 0.6975,
+   "vhat_pool": 0.6016594479428942,
+   "v_pool": 0.31559949234193774,
+   "delta_pool": 0.28605995560095643,
+   "vmc_sref_pool": 0.3645546014295165,
+   "dref_pool": 0.21472402955108444
+  },
+  "before": {
+   "win_seq_random": 0.99,
+   "win_heuristic": 0.2875,
+   "delta_seq_random": 0.01820573442919267,
+   "dref_seq_random": 0.050625990687959144,
+   "q_sref": 0.8192181137390435
+  }
+ },
+ "dqn_s5": {
+  "after": {
+   "win_seq_random": 0.98875,
+   "win_heuristic": 0.25,
+   "delta_seq_random": 0.1516441016456005,
+   "dref_seq_random": 0.17095485428584767,
+   "q_sref": 0.8861960215959698,
+   "win_pool": 0.73,
+   "vhat_pool": 0.8332141454306181,
+   "v_pool": 0.22802200007791307,
+   "delta_pool": 0.605192145352705,
+   "vmc_sref_pool": 0.4335992907100194,
+   "dref_pool": 0.45259673088595037
+  },
+  "before": {
+   "win_seq_random": 0.9675,
+   "win_heuristic": 0.095,
+   "delta_seq_random": 0.34108256602093256,
+   "dref_seq_random": 0.42720454170636135,
+   "q_sref": 1.0206850778621932
+  }
+ },
+ "ddqn_s5": {
+  "after": {
+   "win_seq_random": 0.99875,
+   "win_heuristic": 0.245,
+   "delta_seq_random": -0.06248729137516698,
+   "dref_seq_random": -0.08348443694321661,
+   "q_sref": 0.6610568584874272,
+   "win_pool": 0.6475,
+   "vhat_pool": 0.6041134180397176,
+   "v_pool": 0.20077700391784722,
+   "delta_pool": 0.40333641412187043,
+   "vmc_sref_pool": 0.35642559767595167,
+   "dref_pool": 0.30463126081147557
+  },
+  "before": {
+   "win_seq_random": 0.98875,
+   "win_heuristic": 0.2225,
+   "delta_seq_random": 0.018892240060040186,
+   "dref_seq_random": 0.08989344293984558,
+   "q_sref": 0.8333647073246538
+  }
+ },
+ "dqn_s6": {
+  "after": {
+   "win_seq_random": 0.9924999999999999,
+   "win_heuristic": 0.1975,
+   "delta_seq_random": 0.058855193385654286,
+   "dref_seq_random": 0.06520058293098796,
+   "q_sref": 0.8134861346489439,
+   "win_pool": 0.805,
+   "vhat_pool": 0.7651981064807527,
+   "v_pool": 0.38234485287966985,
+   "delta_pool": 0.38285325360108297,
+   "vmc_sref_pool": 0.4661118903060108,
+   "dref_pool": 0.3473742443429331
+  },
+  "before": {
+   "win_seq_random": 0.5700000000000001,
+   "win_heuristic": 0.0,
+   "delta_seq_random": 0.7263371915975871,
+   "dref_seq_random": 0.5406365860762713,
+   "q_sref": 0.9169717618574699
+  }
+ },
+ "ddqn_s6": {
+  "after": {
+   "win_seq_random": 0.9962500000000001,
+   "win_heuristic": 0.24,
+   "delta_seq_random": -0.06868416402275965,
+   "dref_seq_random": -0.10489668653882689,
+   "q_sref": 0.6150634945758308,
+   "win_pool": 0.5,
+   "vhat_pool": 0.5648738681130064,
+   "v_pool": 0.031192944458517502,
+   "delta_pool": 0.5336809236544888,
+   "vmc_sref_pool": 0.24240538970816797,
+   "dref_pool": 0.3726581048676628
+  },
+  "before": {
+   "win_seq_random": 0.98,
+   "win_heuristic": 0.27749999999999997,
+   "delta_seq_random": 0.06799974270420328,
+   "dref_seq_random": 0.15676212544083945,
+   "q_sref": 0.8803472337274191
+  }
+ }
+}

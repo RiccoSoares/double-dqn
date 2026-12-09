@@ -23,7 +23,7 @@ import numpy as np
 
 from assignment.config import TRAIN_MAPS, GAMMA, R_TRAIN
 from assignment.seqmdp import MapTable, MicroState
-from assignment.lockstep import Slot, SEATS
+from assignment.lockstep import Slot, SEATS, PoolOpponent, pool_orders
 from assignment.agents import SeqRandomAgent, HeuristicAgent, greedy_index
 from assignment.qnet import load_qnet, q_values
 from assignment.evaluate import discounted_returns
@@ -83,9 +83,9 @@ def load(path=DATA):
     return out
 
 
-def _slot_at(state, tables, seed):
+def _slot_at(state, tables, seed, opponent='seq_random'):
     t = tables[state['map']]
-    slot = Slot(0, t, 'seq_random', seed=seed)
+    slot = Slot(0, t, opponent, seed=seed)
     slot.restore(state['own'], state['troops'], state['turn'], state['seat'])
     return slot
 
@@ -98,14 +98,15 @@ def max_q(net, states, R=R_TRAIN):
     return np.array([float(q[m.legal()].max()) for q, m in zip(qs, micros)])
 
 
-def monte_carlo(net, states, M, gamma=GAMMA, R=R_TRAIN, chunk=384):
-    """V_MC per state: mean discounted return of M greedy rollouts vs seq_random. Returns (mean, se)."""
+def monte_carlo(net, states, M, gamma=GAMMA, R=R_TRAIN, chunk=384, opponent='seq_random'):
+    """V_MC per state: mean discounted return of M greedy rollouts vs `opponent` (seq_random). Returns (mean, se)."""
     tables = {m: MapTable(m, R) for m in TRAIN_MAPS}
     jobs = [(si, m) for si in range(len(states)) for m in range(M)]
     rets = np.zeros((len(states), M))
     for c0 in range(0, len(jobs), chunk):
         part = jobs[c0:c0 + chunk]
-        slots = [_slot_at(states[si], tables, MC_SEED0 + 1000 * states[si]['i'] + m) for si, m in part]
+        slots = [_slot_at(states[si], tables, MC_SEED0 + 1000 * states[si]['i'] + m, opponent) for si, m in part]
+        pooled = isinstance(slots[0].opp, PoolOpponent)
         live = list(range(len(slots)))
         while live:
             micros = {i: MicroState(slots[i].t, slots[i].learner_obs()) for i in live}
@@ -121,8 +122,9 @@ def monte_carlo(net, states, M, gamma=GAMMA, R=R_TRAIN, chunk=384):
                         still.append(i)
                 active = still
             nxt = []
+            oa = dict(zip(live, pool_orders([slots[i] for i in live]))) if pooled else {}
             for i in live:
-                r, done, _ = slots[i].step(micros[i].env_action())
+                r, done, _ = slots[i].step(micros[i].env_action(), oa.get(i))
                 if not done:
                     nxt.append(i)
             live = nxt
