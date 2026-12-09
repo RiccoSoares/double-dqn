@@ -7,6 +7,10 @@ Per checkpoint it writes RUN/eval/<checkpoint>.json with:
     for the final checkpoint also vs heuristic (50 per map) — per-map W/D/L, V_hat, V, Delta;
   - max Q on S_ref, and V_MC on S_ref at the checkpoints listed in --mc-at (and final).
 Existing files are skipped, so a killed evaluation resumes. One process per checkpoint, one torch thread.
+
+With --vs-pool, a self-play run (train_q --opponent pool, snapshots in RUN/pool) is also evaluated against its
+own final pool: greedy games (key 'pool' under 'opponents') and, where V_MC is computed, V_MC on S_ref against
+the pool ('sref_v_mc_pool'). The Q of such a run estimates values against the pool, not against seq_random.
 """
 import torch  # noqa: F401
 import assignment.maps  # noqa: F401
@@ -47,6 +51,9 @@ def _task(job):
                     rows.append((TRAIN_MAPS.index(r['map']), r['game'], turn, j, mx, m2, qstop, nl, code, k, cnt,
                                  Gt[turn] if turn < len(Gt) else np.nan))
             np.save(Path(out_path).with_suffix('.dec.npy'), np.array(rows, dtype=np.float32))
+    if job.get('pool'):
+        recs = play_q_games(net, net.R, list(TRAIN_MAPS), 'pool:' + job['pool'], games, gamma=gamma)
+        res['opponents']['pool'] = summarize(recs)
     states = heldout.load()
     res['sref_sha256'] = heldout.sha256()
     res['sref_max_q'] = heldout.max_q(net, states).tolist()
@@ -55,6 +62,10 @@ def _task(job):
         res['sref_v_mc'] = v.tolist()
         res['sref_v_mc_se'] = se.tolist()
         res['sref_mc_rollouts'] = mc
+        if job.get('pool'):
+            v, se, _ = heldout.monte_carlo(net, states, mc, gamma, opponent='pool:' + job['pool'])
+            res['sref_v_mc_pool'] = v.tolist()
+            res['sref_v_mc_pool_se'] = se.tolist()
     if job['final']:
         # the per-state scatter (SPEC 9.3): 10 states per map (5 from seq_random games, 5 from heuristic games),
         # 256 rollouts each; heldout.load() keeps the generation order (30 per map, the first 15 from seq_random)
@@ -76,6 +87,7 @@ def main(argv=None):
     p.add_argument('--mc-at', default='500000,1000000,2000000')
     p.add_argument('--mc', type=int, default=64)
     p.add_argument('--only-final', action='store_true')
+    p.add_argument('--vs-pool', action='store_true', help='also play self-play runs against their RUN/pool')
     args = p.parse_args(argv)
     mc_at = {int(x) for x in args.mc_at.split(',') if x}
     jobs = []
@@ -100,7 +112,8 @@ def main(argv=None):
             is_final = c.name == 'final.pt'
             step = None if is_final else int(c.stem.split('_')[1])
             jobs.append({'ckpt': str(c), 'out': str(out), 'games': args.games, 'final': is_final,
-                         'mc': args.mc if (is_final or step in mc_at) else 0})
+                         'mc': args.mc if (is_final or step in mc_at) else 0,
+                         'pool': str(run / 'pool') if args.vs_pool and (run / 'pool').is_dir() else None})
     print(f'{len(jobs)} checkpoints to evaluate', flush=True)
     # heavy jobs (with Monte Carlo) first
     jobs.sort(key=lambda j: -j['mc'])

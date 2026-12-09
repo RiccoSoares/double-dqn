@@ -7,6 +7,7 @@
 \usepackage[hypertexnames=false]{hyperref}
 \usepackage{url}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{microtype}
 \usepackage{fancyhdr}
@@ -35,15 +36,20 @@
 \title{A Graph-Based Q-Learning Agent for a Simultaneous-Move Territory-Control Game}
 
 \author{
-  \textit{Draft for internal discussion} \\
-  \textit{Authors and affiliation to be added} \\
+  \normalfont
+  Eduardo da Paz Rodrigues, \ Henrique Peixoto Ribeiro, \\
+  Izaias Saturnino de Lima Neto, \ Ricco Vasconcellos Constante Soares \\
+  Instituto de Inform\'atica \\
+  Universidade Federal do Rio Grande do Sul (UFRGS) \\
+  Porto Alegre, Brazil \\
+  \texttt{\{eduardo.paz, hpribeiro, islneto, rvcsoares\}@inf.ufrgs.br} \\
 }
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This work develops and evaluates a graph-based Q-learning agent for a two-player territory control game with simultaneous turns and several orders per turn. A sequential micro-step representation decomposes each turn into individual orders, while a graph convolutional network encodes the map and a count-aware head estimates order values. The experiments compare the deep Q-network (DQN) and Double DQN against a fixed random opponent, which makes the learning problem a stationary Markov decision process (MDP) and permits direct policy-value measurement. Overestimation is measured on visited and held-out states. Evaluation also includes fixed opponents, a self-play-trained Proximal Policy Optimization (PPO) agent and round-robin tournaments on 18 larger maps unseen during training. Double DQN reduces overestimation and performs better than DQN on the training maps. Both Q-learning agents perform close to the random baseline on medium and large unseen maps, where the heuristic agent outperforms them.
+This work develops and evaluates a graph-based Q-learning agent for a two-player territory control game with simultaneous turns and several orders per turn. Each turn is decomposed into sequential order decisions, valued by a graph convolutional network with a count-aware head. The experiments compare the deep Q-network (DQN) and Double DQN against a fixed random opponent, which makes the learning problem a stationary Markov decision process (MDP) and permits direct policy-value measurement. Unlike earlier protocols, which evaluate each algorithm on its own visited states, overestimation is also measured on a held-out state set shared by both algorithms, with policy values tracked during training. At the end of training, DQN and Double DQN have similar mean estimates (0.97 and 0.93) but different policy values (0.27 and 0.90), and DQN's estimates also exceed the value of the same-seed Double DQN policy. Double DQN reduces overestimation and performs better than DQN on the training maps. In tournaments that include fixed agents and a self-play Proximal Policy Optimization (PPO) agent on 18 larger unseen maps, both Q-learning agents perform close to the random baseline on medium and large maps, where a heuristic agent outperforms them.
 \end{abstract}
 
 \keywords{deep Q-learning \and Double DQN \and graph neural networks \and multi-agent games \and transfer}
@@ -53,11 +59,11 @@ This work develops and evaluates a graph-based Q-learning agent for a two-player
 
 Q-learning \citep{watkins1992q} and its deep variant DQN \citep{mnih2015human} regress action values toward a target that takes a maximum over the estimated values of the next state's legal actions. When those estimates are noisy, the maximum is biased upward \citep{thrun1993issues}. Because each target is used in later updates, this bias can accumulate along the chain of bootstraps. Double Q-learning \citep{vanhasselt2010double} separates action selection from evaluation. Double DQN applies this idea by letting the online network select the next action and the target network evaluate it \citep{vanhasselt2016ddqn}. Van Hasselt et al. showed that DQN's value estimates could remain high while playing performance deteriorated, and that Double DQN reduced both effects \citep{vanhasselt2016ddqn}.
 
+This evidence comes from Atari games, which have one learning agent, one action per step and at most 18 discrete actions, with no combinatorial or simultaneous turns \citep{mnih2015human}. In addition, published overestimation measurements evaluate each algorithm on states from its own policy or replay buffer \citep{vanhasselt2016ddqn,fujimoto2018td3,chen2021redq}. When two algorithms visit different states, a difference in measured overestimation can reflect the states as well as the estimator.
+
 This work studies these algorithms while developing a player for \texttt{parallel-risk-gym}, a two-player variant of Risk with graph maps, simultaneous orders and deterministic combat. The game is part of an ongoing project whose existing agent uses Proximal Policy Optimization (PPO) \citep{schulman2017ppo}. A Q-learning player must handle a turn containing several orders, each with a source, destination and troop count. The proposed representation decomposes the turn into micro-decisions, each selecting one complete order. This representation makes the action space manageable and allows standard one-step DQN and Double DQN targets to be used between orders.
 
-This work has three aims. First, it implements a graph-based Q-learning agent with a count-aware action head and masks that account for orders already committed during a turn. Second, it tests whether DQN overestimates its policy value in this environment and whether Double DQN reduces that overestimation. This test is motivated in part by the Rainbow ablations, which found that Double Q-learning made little difference to median performance once the other Rainbow components were present \citep{hessel2018rainbow}. Third, the resulting agents are evaluated against fixed opponents and in tournaments on the training maps and on larger maps not seen during training.
-
-This work contributes a graph-based Q-learning agent and its micro-step formulation, preliminary evidence motivating the count-aware head, a two-part overestimation evaluation and a tournament study of performance and transfer. The game environment, PPO implementation and GCN trunk are reused from the ongoing project; the Q-learning agent and its evaluation protocol are developed here. A self-play PPO agent provides a separate, uncontrolled comparison.
+This work has three aims. First, it implements a graph-based Q-learning agent with a count-aware action head and masks that account for orders already committed during a turn. Second, it tests whether DQN overestimates its policy value in this environment and whether Double DQN reduces that overestimation, using a held-out state set shared by both algorithms to separate estimates from policy values. This test is motivated in part by the Rainbow ablations, in which Double Q-learning made little difference to median performance once the other components were present \citep{hessel2018rainbow}. Third, the resulting agents are evaluated against fixed opponents and in tournaments on the training maps and on larger maps not seen during training. The game environment, PPO implementation and GCN trunk are reused from the ongoing project; the Q-learning agent, its evaluation protocol and the tournament study are developed here.
 
 \section{Background and related work}
 \label{sec:related}
@@ -75,13 +81,36 @@ a^* = \arg\max_{a'\in\mathcal{L}(s')} Q_{\theta}(s',a'),\qquad
  y^{\mathrm{DDQN}} = r + \gamma Q_{\theta^-}(s',a^*).
 \label{eq:ddqn}
 \end{equation}
-The two networks remain correlated, so Double DQN can still overestimate. The target in Eq.~\ref{eq:ddqn} is the only difference between the DQN and Double DQN training arms. Prior measurements compare Q estimates with discounted returns from policies evaluated on visited states or on fixed state sets \citep{vanhasselt2016ddqn,fujimoto2018td3}. The present protocol uses both types of evaluation.
+The two networks remain correlated, so Double DQN can still overestimate. The target in Eq.~\ref{eq:ddqn} is the only difference between the DQN and Double DQN training arms.
 
-Prior work on Risk-like games includes value-based search with graph convolutional networks, policy and value learning through Expert Iteration and graph agents that use search or genetic algorithms \citep{carr2020risk,blomqvist2020risk,gnecco2022expert,bauer2024risk}. Graph representations fit territory maps because nodes and edges correspond to territories and adjacencies. Prior agents use them to evaluate positions and generalize across maps. S2V-DQN also learns a graph-embedding Q-function for combinatorial graph problems \citep{khalil2017learning}. The Q-function here uses a GCN as its shared representation. No experimental comparison with other network architectures is made.
+Overestimation is measured by comparing value estimates with Monte Carlo returns of a policy. Published protocols differ in the states they average over, the policy that defines the true value and when that value is computed (Table~\ref{tab:protocols}). In each of them, an algorithm is evaluated on states from its own policy or replay buffer.
+
+\begin{table}[tb]
+\caption{Protocols for measuring overestimation. In every case, the true value is a Monte Carlo estimate of the discounted return of a policy.}
+\label{tab:protocols}
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{2.3cm}}
+\toprule
+Protocol & States averaged & True value & When computed \\
+\midrule
+Double DQN \citep{vanhasselt2016ddqn} & States visited by each algorithm in evaluation phases & Returns of the best learned policy from its visited states & Once, after learning \\
+TD3 \citep{fujimoto2018td3} & States sampled from each algorithm's replay buffer & Mean return of episodes following the current policy & During training \\
+REDQ \citep{chen2021redq} & State-action pairs visited by each algorithm's current policy & Return of each pair, normalized bias & During training \\
+\addlinespace
+This work, $\Delta$ & Turn-start states visited by each greedy policy & Mean return in the same games & 21 checkpoints \\
+This work, $\Dref$ & 240 fixed states shared by both algorithms, generated without a learned network & 64 rollouts of each greedy policy from each state & 0.5M, 1M and 2M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The visited-state measure $\Delta$ follows van Hasselt et al.\ but recomputes the true value at every checkpoint, so each estimate is compared with the value of the policy that produced it. The held-out measure $\Dref$ evaluates both algorithms on the same states, generated without a learned network, so a difference in $\Dref$ cannot come from a difference in visited states. The shared states also allow each algorithm's estimates to be compared with the value of the other algorithm's policy, which separates estimation error from policy quality. The two arms are paired by seed and compared with exact Wilcoxon signed-rank tests \citep{wilcoxon1945individual}.
+
+Prior work on Risk-like games includes value-based search with graph convolutional networks, policy and value learning through Expert Iteration and graph agents that use search or genetic algorithms \citep{carr2020risk,blomqvist2020risk,gnecco2022expert,bauer2024risk}. Graph representations fit territory maps because nodes and edges correspond to territories and adjacencies, and S2V-DQN also learns a graph-embedding Q-function for combinatorial graph problems \citep{khalil2017learning}. The Q-function here uses a GCN as its shared representation; other architectures are not compared.
 
 A turn containing multiple orders creates a combinatorial action space. Previous approaches embed actions, factor them into branches or generate their components sequentially \citep{dulacarnold2015deep,tavakoli2018branching,metz2017discrete}. DipNet, for example, decodes Diplomacy orders one unit at a time and masks invalid orders \citep{paquette2019diplomacy}. The proposed formulation also selects complete orders sequentially and uses Q-values to bootstrap between orders within a turn.
 
-A two-player simultaneous-move game is generally a Markov game \citep{shapley1953stochastic,littman1994markov}. With a fixed opponent policy, the opponent becomes part of the environment and the learner faces an MDP. This choice makes the Q-learning values well-defined and permits direct measurement against the same opponent. Self-play can expose an agent to stronger policies, but independent learners also introduce non-stationarity into replay-based learning \citep{foerster2017stabilising}. The Q-learning experiments therefore use a fixed opponent. The existing self-play-trained PPO policy is retained as a separate comparison.
+A two-player simultaneous-move game is generally a Markov game \citep{shapley1953stochastic,littman1994markov}. With a fixed opponent policy, the opponent becomes part of the environment and the learner faces an MDP with well-defined values. Self-play can expose an agent to stronger policies, but independent learners make replay-based learning non-stationary \citep{foerster2017stabilising}: what $\max_a Q$ estimates changes with the opponent, so a gap between estimates and returns could reflect lag behind a moving target as well as maximization bias. Fictitious self-play and PSRO train against mixtures of earlier policies \citep{heinrich2016nfsp,lanctot2017unified}; frozen, such a mixture is again a fixed opponent, which is why the main Q-learning experiments use one.
 
 \section{Game and agent formulation}
 \label{sec:formulation}
@@ -95,35 +124,15 @@ The environment pools both players' orders, shuffles them uniformly at random an
 
 The reward is $0.05$ times the net change in territories owned on each turn, with $+1$ for a win, $-1$ for a loss and $0$ for reaching the turn limit. This shaped reward is the one used by the existing PPO agent. The reported value estimates and returns use this reward, whereas win rates and tournament scores use game outcomes.
 
-Training uses eight small maps with 3 to 6 territories. Five were created for this study and three were already part of the research benchmark. Small maps allow random play to finish games often enough for the terminal win and loss rewards to reach the learner. The transfer tournament uses 18 unseen maps with 8 to 30 territories, grouped into small (8 to 12 territories), medium (16 to 22) and large (28 to 30) buckets. The maps include corridor, grid, dense, hub-and-spoke, ring and split-continent topologies. Seats alternate in training and evaluation, so each agent plays both sides of each map.
+Training uses eight small maps with 3 to 6 territories and two or three regions each. Five were created for this study (\map{a_tri_3}, \map{a_line_3}, \map{a_ring_4}, \map{a_line_4} and \map{a_bowtie_5}) and three were already part of the research benchmark (\map{ring_6}, \map{simple_6} and \map{triangle_6}). Small maps allow random play to finish games often enough for the terminal win and loss rewards to reach the learner. The transfer tournament uses 18 unseen maps with 8 to 30 territories, grouped into small (8 to 12 territories), medium (16 to 22) and large (28 to 30) buckets. The maps include corridor, grid, dense, hub-and-spoke, ring and split-continent topologies. Seats alternate in training and evaluation, so each agent plays both sides of each map.
 
-\begin{table}[H]
-\caption{Training maps used by the Q-learning agents.}
-\label{tab:maps}
-\centering
-\small
-\begin{tabular}{lccc}
-\toprule
-Map & Territories & Regions & Origin \\
-\midrule
-\map{a_tri_3} & 3 & 2 & New \\
-\map{a_line_3} & 3 & 2 & New \\
-\map{a_ring_4} & 4 & 2 & New \\
-\map{a_line_4} & 4 & 2 & New \\
-\map{a_bowtie_5} & 5 & 2 & New \\
-\map{ring_6} & 6 & 2 & Existing \\
-\map{simple_6} & 6 & 3 & Existing \\
-\map{triangle_6} & 6 & 2 & Existing \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \subsection{Sequential micro-step MDP}
 \label{sec:mdp}
 
 A joint action containing up to five orders has too many combinations to assign each one a separate Q-value. The learner's turn is therefore unrolled into micro-decisions $j=0,\ldots,4$. At micro-step $j$ in turn $t$, the state is $s_{t,j}=(o_t,C_j)$, where $o_t$ is the observation at the start of the turn and $C_j$ is the list of orders already selected. The agent chooses one complete order or STOP. After STOP or the fifth order, the learner's orders are submitted with the opponent's orders, which were selected from the opponent's own observation. The opponent does not observe the learner's partial turn, so the game remains simultaneous.
 
-\begin{figure}[H]
+\begin{figure}[tb]
 \centering
 \begin{tikzpicture}[
   >=Stealth,
@@ -144,7 +153,7 @@ A joint action containing up to five orders has too many combinations to assign 
   \draw[->] (opp)--(env);
   \draw[->] (env)--node[lab,above=5pt]{$r_t,\ \gamma=0.95$}(next);
 \end{tikzpicture}
-\caption{The micro-step formulation. Each within-turn decision has zero reward and no discount. The learner closes its turn with STOP or its fifth order. This decision receives the environment reward and the per-turn discount, or zero discount if the game has ended.}
+\caption{The micro-step formulation. Within-turn decisions have zero reward and no discount; the decision that closes the turn receives the environment reward and the per-turn discount.}
 \label{fig:mdp}
 \end{figure}
 
@@ -166,7 +175,7 @@ Q(s,u\to v,k)=w^\top\mathrm{ReLU}\!\left(W[ h_u\|h_v\|g\|f_{uv}]+P\phi_k\right)+
 Here, $h_u$ and $h_v$ are node embeddings, $g$ is the graph embedding and $f_{uv}$ encodes committed edge orders. Bin features are $k/4$, log troop count, its difference from the destination's log troop count and a capture flag. Deployments use node and graph features, while STOP has a separate scalar head. The network has 178,051 parameters.
 \end{samepage}
 
-In a prototype with four fixed outputs per edge, the greedy policy collapsed onto one bin index. A short comparison (two seeds and about 100,000 transitions per run, with settings different from the main experiments) found higher greedy win rates with the count-aware head in three of four algorithm-seed pairs. This preliminary result motivated the head but does not establish a reliable performance difference.
+In a prototype with four fixed outputs per edge, the greedy policy collapsed onto one bin index. A short comparison with different settings (two seeds, about 100,000 transitions per run) favoured the count-aware head in three of four algorithm-seed pairs; this motivated the head but does not establish a reliable difference.
 
 \section{Experimental methodology}
 \label{sec:methods}
@@ -174,28 +183,24 @@ In a prototype with four fixed outputs per edge, the greedy policy collapsed ont
 \subsection{Opponents and training}
 \label{sec:training}
 
-The Q agents train against \seqrand, which selects a uniformly random legal micro-action, including STOP. Fixing this stochastic opponent makes it part of the environment, producing a stationary MDP with well-defined policy values for the overestimation measurements. The tournament also includes \maskrand, which samples five independent orders from masks computed at turn start, and a deterministic \heur\ agent. The heuristic spends income on a strong frontier territory, attacks with the largest capture margin, transfers troops toward the nearest enemy or stops. The Q agents never train against \heur.
+The Q agents train against \seqrand, which selects a uniformly random legal micro-action, including STOP, so the learner faces a stationary MDP (Section~\ref{sec:related}). The tournament also includes \maskrand, which samples five independent orders from masks computed at turn start, and a deterministic \heur\ agent. The heuristic spends income on a strong frontier territory, attacks with the largest capture margin, transfers troops toward the nearest enemy or stops. The Q agents never train against \heur.
 
 DQN and Double DQN use the same architecture, data, random streams and hyperparameters. Runs are paired by seed, including initial weights and environment and opponent randomness. Table~\ref{tab:hyper} summarizes the training settings.
 
-\begin{table}[H]
+\begin{table}[tb]
 \caption{DQN and Double DQN training settings, identical between the two arms.}
 \label{tab:hyper}
 \centering
 \small
-\begin{tabular}{ll}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{5.3cm}}
 \toprule
-Setting & Value \\
+Setting & Value & Setting & Value \\
 \midrule
-Discount & 0.95 per turn, 1 within a turn and 0 at game end \\
-Target network & Hard copy every 1,000 updates (32,000 transitions) \\
-Optimization & Huber loss, Adam at $10^{-4}$, gradient clip 10 \\
-Replay & 500,000 transitions, minibatch 256 \\
-Updates & One per 32 new transitions after 20,000-transition warm-up \\
-Exploration & $\epsilon$-greedy, 1.0 to 0.05 over 300,000 transitions, greedy at test \\
-Targets and head & One-step targets, plain head without dueling \\
-Budget & 2,000,000 transitions per run, six paired seeds per algorithm \\
-Collection & 40 parallel environments (five per map), checkpoints every 100,000 transitions \\
+Discount & 0.95 per turn, 1 within a turn, 0 at game end & Replay & 500,000 transitions, minibatch 256 \\
+Target network & Hard copy every 1,000 updates (32,000 transitions) & Updates & One per 32 new transitions after a 20,000-transition warm-up \\
+Optimization & Huber loss, Adam at $10^{-4}$, gradient clip 10 & Exploration & $\epsilon$-greedy, 1.0 to 0.05 over 300,000 transitions, greedy at test \\
+Targets, head & One-step targets, plain head without dueling & Budget & 2,000,000 transitions per run, six paired seeds per algorithm \\
+Collection & 40 parallel environments (five per map) & Checkpoints & Every 100,000 transitions \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -205,7 +210,7 @@ Collection & 40 parallel environments (five per map), checkpoints every 100,000 
 
 Before the main runs, three configurations were compared on a separate validation seed (101). V0 used a discount of 0.99 per turn and a target copy every 250 updates. V1 changed these to 0.95 and 1,000 updates. V2 added a dueling head, five-step returns and exploration that selected a heuristic action with probability 0.5. The simplest configuration that met the learning criterion, a greedy win rate of at least 70\% against \seqrand\ at some checkpoint up to 1M transitions, was selected for the main runs.
 
-\begin{table}[H]
+\begin{table}[tb]
 \caption{Configuration selection on validation seed 101. Each cell reports win rate / draw rate / overestimation $\Delta$ at the indicated transition count.}
 \label{tab:config}
 \centering
@@ -226,12 +231,12 @@ V2: V1 + dueling, 5-step, guided exploration & DQN & 1.00 / 0.00 / $+0.16$ & 1.0
 \end{tabular}
 \end{table}
 
-V0 did not meet the criterion in either arm. Both arms met it under V1, although V0 and V1 changed the discount and target-copy period together, so this comparison cannot identify which change enabled learning. V2 reached 100\% wins with near-zero $\Delta$ in both arms by 500,000 transitions, but it was tested on one validation seed and not run for the full budget. V1 was selected as the simplest configuration that met the criterion.
+V0 did not meet the criterion in either arm. Both arms met it under V1, although V0 and V1 changed the discount and target-copy period together, so this comparison cannot identify which change enabled learning. V2 reached 100\% wins with near-zero $\Delta$ in both arms by 500,000 transitions. This resembles the Rainbow ablation in which Double Q-learning made little difference after other components were added \citep{hessel2018rainbow}, but V2 was tested on one validation seed and not run for the full budget, so it does not establish that Double DQN is redundant there. V1 was selected as the simplest configuration that met the criterion.
 
 \subsection{PPO comparison}
 \label{sec:ppo}
 
-The existing PPO agent was retrained without code changes for three seeds on the same maps and rules. It uses the same GCN trunk, trains through self-play and emits five orders at once with masks computed at turn start. PPO-final and PPO-eq use checkpoints at iterations 1,000 and 120 (460,800 seat-turns), respectively. We count one Q learner turn for each environment turn taken by the Q agent and one PPO seat-turn for each turn taken by one seat, so a self-play game turn contributes two seat-turns. PPO-eq approximately matches the Q runs' median of 469,460 learner turns. PPO is evaluated stochastically, unlike the greedy Q agents, and its orders can compete for the same troops. This comparison gives context for the implementation but does not isolate the learning algorithm.
+The existing PPO agent, which shares the GCN trunk, trains through self-play and emits five orders at once with turn-start masks, was retrained without code changes for three seeds on the same maps and rules. PPO-final and PPO-eq use checkpoints at iterations 1,000 and 120 (460,800 seat-turns), respectively; PPO-eq approximately matches the Q runs' median of 469,460 learner turns. PPO is evaluated stochastically, unlike the greedy Q agents, and its orders can compete for the same troops. This comparison gives context for the implementation but does not isolate the learning algorithm.
 
 \subsection{Overestimation measurements and statistics}
 \label{sec:measure}
@@ -243,12 +248,12 @@ At each of the 21 checkpoints, each greedy Q policy plays 100 games per training
 \end{equation}
 with maps weighted equally. The same random seeds are used for shuffles, opponent actions and tie-breaking across checkpoints and paired runs.
 
-The visited-state measure uses different state distributions for the two algorithms. A second measure uses 240 fixed turn-start states generated without a learned network. At 0.5M, 1M and 2M transitions, the value $\VMC(s)$ of each greedy policy is estimated with 64 rollouts against \seqrand\ and calculated as
+The visited-state measure uses different state distributions for the two algorithms (Section~\ref{sec:related}). A second measure uses 240 fixed turn-start states generated without a learned network and shared by both algorithms. At 0.5M, 1M and 2M transitions, the value $\VMC(s)$ of each greedy policy is estimated with 64 rollouts against \seqrand\ and calculated as
 \begin{equation}
 \Dref=\frac{1}{240}\sum_{s\in S_{\mathrm{ref}}}\left(\max_a Q(s,a)-\VMC(s)\right).
 \label{eq:deltaref}
 \end{equation}
-The states are shared by both algorithms. They were sampled from games on the training maps, with half of the learner seats played by \seqrand\ and half by \heur.
+They were sampled from games on the training maps, with half of the learner seats played by \seqrand\ and half by \heur.
 
 The seed is the unit of replication. The two primary tests compare DQN and Double DQN on visited and held-out states at the final checkpoint. Exact one-sided Wilcoxon signed-rank tests are used over the six paired seeds. The two DQN overestimation measures are also tested against zero. Performance comparisons use paired 95\% $t$ intervals over seeds. The split of unseen maps by size is exploratory.
 
@@ -274,7 +279,7 @@ All 12 Q runs met the learning criterion at some checkpoint. DQN reached peak wi
 
 Figure~\ref{fig:delta} shows DQN's estimates remaining high as its policy degrades. Every DQN seed fell to a win rate between 0.04 and 0.26 after its peak. The median estimate increased from 0.80 at 0.4M to 1.21 to 1.27 between 0.7M and 1.2M transitions, while the median win rate fell to 0.21 to 0.46. Double DQN had a shorter transient, with median $\Delta$ peaking at $+0.72$ at 0.8M. From 1.3M onward, every Double DQN seed had $\Delta\leq+0.25$.
 
-\begin{table}[H]
+\begin{table}[tb]
 \caption{Overestimation at the final checkpoint (2M transitions). Values are means over six seeds with 95\% $t$ intervals. The paired difference is DQN minus Double DQN.}
 \label{tab:over}
 \centering
@@ -298,37 +303,24 @@ At the final checkpoint, DQN overestimates on both measures. Double DQN's residu
 \label{fig:heldout}
 \end{figure}
 
-The held-out states give the same result (Figure~\ref{fig:heldout}). DQN's estimates lie above the Monte Carlo value of its policy at 1M and 2M transitions, including states with negative returns. Double DQN's estimates remain closer to the diagonal. DQN's estimate also exceeds the value of the same-seed Double DQN policy by $+0.23$ on average at the final checkpoint, including on states where the Double DQN policy has a value of at least 0.9. This indicates that DQN's overestimation is not explained only by the lower value of its own degraded policy.
+The held-out states give the same result (Figure~\ref{fig:heldout}). DQN's estimates lie above the Monte Carlo value of its policy at 1M and 2M transitions, including states with negative returns. Double DQN's estimates remain closer to the diagonal. DQN's estimate also exceeds the value of the same-seed Double DQN policy by $+0.23$ on average at the final checkpoint, including on states where the Double DQN policy has a value of at least 0.9. This indicates that DQN's overestimation is not explained only by the lower value of its own degraded policy. This comparison requires a state set shared by both algorithms, which the visited-state protocols in Table~\ref{tab:protocols} do not provide.
 
 \subsection{Configuration and agent performance}
 \label{sec:performance}
 
-V0 did not reach the learning criterion in either arm. Both algorithms met the criterion under V1, but V0 and V1 changed the discount and target-copy period together. This comparison does not identify which change enabled learning. V2 reached 100\% wins and near-zero overestimation in both arms within 500,000 transitions. This resembles the Rainbow ablation in which Double Q-learning made little difference after other components were added \citep{hessel2018rainbow}. The present comparison does not establish that Double DQN is redundant in V2. V2 used one validation seed and was not run for the full training budget.
-
-\begin{table}[H]
-\caption{Final win, draw and loss rates against fixed opponents, averaged over seeds and training maps.}
+\begin{table}[tb]
+\caption{Final win / draw / loss rates against fixed opponents, averaged over seeds and training maps.}
 \label{tab:fixed}
 \centering
 \small
-\begin{tabular}{llccc}
+\begin{tabular}{lccc}
 \toprule
-Agent & Opponent & Win & Draw & Loss \\
+Agent & \seqrand & \maskrand & \heur \\
 \midrule
-DQN & \seqrand & 0.70 & 0.03 & 0.27 \\
- & \maskrand & 0.76 & 0.07 & 0.17 \\
- & \heur & 0.05 & 0.00 & 0.95 \\
-\midrule
-Double DQN & \seqrand & 0.99 & 0.00 & 0.01 \\
- & \maskrand & 1.00 & 0.00 & 0.00 \\
- & \heur & 0.30 & 0.02 & 0.68 \\
-\midrule
-PPO-eq & \seqrand & 0.90 & 0.01 & 0.09 \\
- & \maskrand & 1.00 & 0.00 & 0.00 \\
- & \heur & 0.02 & 0.00 & 0.98 \\
-\midrule
-PPO-final & \seqrand & 1.00 & 0.00 & 0.00 \\
- & \maskrand & 1.00 & 0.00 & 0.00 \\
- & \heur & 0.46 & 0.01 & 0.53 \\
+DQN & 0.70 / 0.03 / 0.27 & 0.76 / 0.07 / 0.17 & 0.05 / 0.00 / 0.95 \\
+Double DQN & 0.99 / 0.00 / 0.01 & 1.00 / 0.00 / 0.00 & 0.30 / 0.02 / 0.68 \\
+PPO-eq & 0.90 / 0.01 / 0.09 & 1.00 / 0.00 / 0.00 & 0.02 / 0.00 / 0.98 \\
+PPO-final & 1.00 / 0.00 / 0.00 & 1.00 / 0.00 / 0.00 & 0.46 / 0.01 / 0.53 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -338,7 +330,7 @@ Against the fixed opponents (Table~\ref{tab:fixed}), Double DQN wins 99\% agains
 \subsection{Tournament performance and transfer}
 \label{sec:tournament}
 
-\begin{figure}[H]
+\begin{figure}[tb]
 \centering
 \includegraphics[width=0.96\textwidth]{P8_tournament_ratings.pdf}
 \caption{Bradley--Terry tournament ratings in Elo units, with \maskrand\ fixed at zero. T1 uses the training maps and T2 uses the 18 unseen maps, shown overall and by size bucket. Points show seeds and intervals show 95\% uncertainty intervals.}
@@ -351,18 +343,22 @@ On the 18 unseen maps, the overall rating difference between Double DQN and DQN 
 
 The \heur\ agent outperforms all trained agents on T2, winning 2,159 of 2,160 games against trained agents on medium and large maps. The Q agents therefore do not transfer reliably from maps of 3 to 6 territories to maps of 16 to 30 territories. Their networks receive zero-padded inputs for regions beyond the three represented during training, so they do not use those additional features. The tournament measures policy transfer, not learning on larger maps.
 
+\subsection{Exploratory Q-learning self-play}
+\label{sec:selfplay}
+
+The final 2M checkpoints of all six seeds were trained for 500,000 further transitions against a pool of frozen snapshots of the learner \citep{heinrich2016nfsp}, seeded with the 2M network and extended every 100,000 transitions; a control continued the same checkpoints against \seqrand. Both used $\epsilon=0.05$. Self-play values are measured against the final pool, fixed at evaluation time.
+
+Relative to the control, self-play changed the win rate against \heur\ little: the mean moved from 0.09 to 0.12 for DQN and from 0.25 to 0.27 for Double DQN, rising in four of six seeds for each. Against the pool the learners won 0.59 and 0.61 of their games, with $\Delta$ +0.73 and +0.45. DQN overestimated more in five of six paired seeds on both measures, with the one negative seed smallest in magnitude (exact one-sided Wilcoxon $p=1/32$). The fine-tune is short, so this test is secondary.
+
 \subsection{Limitations}
 \label{sec:limitations}
 
-The Q agents train against one fixed random opponent to obtain a stationary MDP and well-defined policy values for the overestimation measurements. This limits the opponents seen during training. Q-learning self-play was not evaluated. The self-play-trained PPO agent provides context, but its comparison with Q-learning is not controlled.
+Training against one fixed random opponent limits the opponents seen during training and may contribute to the weak results against \heur. Q-learning self-play was only explored in a short fine-tune (Section~\ref{sec:selfplay}), and the comparison with the self-play-trained PPO agent is not controlled. The main results use one configuration, selected on one validation seed, with one-step targets and a plain head; the count-aware head was not independently ablated, and six paired seeds limit the precision of the estimates. The estimated values are returns under the shaped training reward, not win probabilities, and the shaping term is not exactly potential-based, so it may shift the optimal policy slightly \citep{ng1999shaping}.
 
-The main results use one configuration, one-step targets and a plain head. Selection used one validation seed. V0 and V1 changed the discount and target-copy period together, V2 was not run for the full budget and the count-aware head was not independently ablated. Six paired seeds limit the precision of the performance estimates.
+\section{Conclusion}
+\label{sec:conclusion}
 
-The estimated values are returns under the shaped training reward, not win probabilities. The shaping term is not exactly potential-based and may shift the optimal policy slightly \citep{ng1999shaping}.
-
-\section*{Reproducibility}
-
-Code, configurations, training logs, evaluation summaries and scripts for the Q-learning runs, configuration study, PPO runs, overestimation measurements and tournaments are available at \url{https://github.com/RiccoSoares/double-dqn}. Some per-game tournament records and per-decision evaluation arrays are not versioned. The tournament checkpoints are versioned with SHA-256 hashes.
+Against a fixed random opponent, DQN overestimated the value of its policy and Double DQN reduced this in all six paired seeds. On held-out states shared by both algorithms, the two ended with similar estimates but different policy values, and DQN's estimates exceeded even the value of the stronger Double DQN policy. Double DQN performed better on the training maps, but neither agent transferred reliably to larger unseen maps. More diverse training opponents, including self-play, and larger maps are the main direction for future work. Code, logs and analysis scripts: \url{https://github.com/RiccoSoares/double-dqn}.
 
 \clearpage
 \bibliographystyle{unsrtnat}

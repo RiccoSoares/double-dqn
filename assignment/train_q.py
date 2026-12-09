@@ -24,7 +24,7 @@ from assignment.config import TRAIN_MAPS, K, GAMMA, R_TRAIN
 from assignment.seqmdp import MapTable, MicroState
 from assignment.qnet import SeqQNet, collate, q_values, masked_max_argmax
 from assignment.replay import Replay
-from assignment.lockstep import Slot
+from assignment.lockstep import Slot, SnapshotPool, pool_orders
 from assignment.agents import greedy_index, HeuristicAgent
 
 
@@ -58,6 +58,7 @@ class Collector:
         self.pending = [None] * len(self.slots)     # (s_fields, a, r) awaiting s' of the next turn
         self.nq = [deque() for _ in self.slots]      # n-step accumulators per slot: [map, s, a, R, G, kind]
         self.eps_rng = np.random.default_rng([seed, 1])
+        self.pool = opponent if isinstance(opponent, SnapshotPool) else None   # self-play: batched opponent forwards
         self.stats = dict(transitions=0, turns=0, episodes=0, wins=0, draws=0, losses=0, orders=0, invalid=0,
                           stop_j0=0, decisions_j0=0, ep_len=0)
         self.recent = []    # (map_id, result) of recent episodes
@@ -124,9 +125,10 @@ class Collector:
                 else:
                     self.pending[i] = (s_fields, a)
             active = still
+        opp_actions = pool_orders(slots) if self.pool is not None else [None] * len(slots)
         for i, s in enumerate(slots):
             m = micros[i]
-            r, done, info = s.step(m.env_action())
+            r, done, info = s.step(m.env_action(), opp_actions[i])
             st['turns'] += 1
             st['orders'] += len(m.orders)
             st['invalid'] += int(info['invalid_actions'])
@@ -228,7 +230,14 @@ def main(argv=None):
     p.add_argument('--train-every', type=int, default=32)
     p.add_argument('--target-every', type=int, default=1000)
     p.add_argument('--eps-decay', type=int, default=300_000)
+    p.add_argument('--eps-start', type=float, default=1.0,
+                   help='initial epsilon (a fine-tune from --init-ckpt starts low, e.g. 0.05)')
     p.add_argument('--eps-end', type=float, default=0.05)
+    p.add_argument('--init-ckpt', default=None,
+                   help='start online, target and actor from the q_state_dict of this Q checkpoint (fine-tune)')
+    p.add_argument('--pool-every', type=int, default=100_000,
+                   help='with --opponent pool: add a frozen copy of the online net to the pool every N transitions')
+    p.add_argument('--pool-eps', type=float, default=0.05, help='with --opponent pool: epsilon of the pool opponents')
     p.add_argument('--lr', type=float, default=1e-4)
     p.add_argument('--gamma', type=float, default=GAMMA, help='discount per turn (1 inside a turn)')
     p.add_argument('--nstep', type=int, default=1, help='n-step returns over micro-steps (validated config: 1)')
@@ -261,13 +270,24 @@ def main(argv=None):
     tables = [MapTable(m, R_TRAIN) for m in maps]
     model_cfg = {'R': R_TRAIN, 'hidden_dim': args.hidden, 'num_layers': 3, 'dueling': bool(args.dueling)}
     online = SeqQNet(R_TRAIN, hidden_dim=args.hidden, dueling=args.dueling).to(device)
+    if args.init_ckpt:
+        init = torch.load(args.init_ckpt, map_location='cpu', weights_only=True)
+        if dict(init['config']['model']) != model_cfg:
+            raise SystemExit(f"--init-ckpt model {init['config']['model']} differs from this run's {model_cfg}")
+        online.load_state_dict(init['q_state_dict'])     # the target starts as a copy of it, as after a sync
     target = copy.deepcopy(online)
     actor = SeqQNet(R_TRAIN, hidden_dim=args.hidden, dueling=args.dueling)
     actor.load_state_dict({k: v.cpu() for k, v in online.state_dict().items()})
     actor.eval()
     opt = torch.optim.Adam(online.parameters(), lr=args.lr)
     replay = Replay(args.replay, tables, R_TRAIN)
-    col = Collector(tables, args.per_map, args.opponent, args.seed, replay, actor, gamma=args.gamma,
+    opponent, pool = args.opponent, None
+    if args.opponent == 'pool':
+        # self-play against frozen snapshots of the learner; the first one is the starting network
+        pool = opponent = SnapshotPool(model_cfg, epsilon=args.pool_eps)
+        pool.add(online.state_dict(), 0)
+        pool.save(out / 'pool', 0)
+    col = Collector(tables, args.per_map, opponent, args.seed, replay, actor, gamma=args.gamma,
                     nstep=args.nstep, explore_heuristic=args.explore_heuristic)
     rng = np.random.default_rng([args.seed, 2])
 
@@ -289,8 +309,9 @@ def main(argv=None):
     t_log = time.perf_counter()
     save_checkpoint(out / 'checkpoints' / 'q_00000000.pt', online, target, cfg, col, n_upd)
     next_ckpt = args.ckpt_every
+    next_pool = args.pool_every
     while col.stats['transitions'] < args.transitions:
-        eps = max(args.eps_end, 1.0 - (1.0 - args.eps_end) * col.stats['transitions'] / args.eps_decay)
+        eps = max(args.eps_end, args.eps_start - (args.eps_start - args.eps_end) * col.stats['transitions'] / args.eps_decay)
         col.turn(eps)
         total = col.stats['transitions']
         if total >= args.warmup:
@@ -326,6 +347,7 @@ def main(argv=None):
                    'orders_per_turn': d['orders'] / max(1, d['turns']),
                    'invalid_rate': d['invalid'] / max(1, d['orders']),
                    'stop_j0': d['stop_j0'] / max(1, d['decisions_j0']),
+                   'pool_size': len(pool) if pool is not None else 0,
                    'win_recent_by_map': {m: float(np.mean([r == 1 for r in v])) for m, v in per_map.items()}}
             if upd_window:
                 rec['upd'] = mean_dicts(upd_window)
@@ -343,11 +365,18 @@ def main(argv=None):
         if total >= next_ckpt:
             save_checkpoint(out / 'checkpoints' / f'q_{next_ckpt:08d}.pt', online, target, cfg, col, n_upd)
             next_ckpt += args.ckpt_every
+        if pool is not None and total >= next_pool and total < args.transitions:
+            # freeze the current online net; episodes that start from now on can draw it
+            pool.add(online.state_dict(), total)
+            pool.save(out / 'pool', len(pool) - 1)
+            next_pool += args.pool_every
     save_checkpoint(out / 'checkpoints' / 'final.pt', online, target, cfg, col, n_upd)
     wall = time.perf_counter() - t_start
     results = {'config': cfg, 'wall_clock_s': wall, 'transitions': int(col.stats['transitions']),
                'updates': n_upd, 'learner_turns': int(col.stats['turns']), 'episodes': int(col.stats['episodes']),
                'provenance': provenance, 'assignment_sha256': code_hash}
+    if pool is not None:
+        results['pool_added_at'] = pool.added_at
     (out / 'results.json').write_text(json.dumps(results, indent=1, default=str))
     print(f'done: {wall:.0f} s, {n_upd} updates')
 
